@@ -71,6 +71,17 @@ docker exec -it doorbell-mqtt-unifi config
 
 Variables d’environnement utiles : `MQTT_PORT` (1883), `MQTT_PREFIX`, `MQTT_INSTANCE`, `SSH_HOST`, `SSH_PORT`, `UNIF_APPLY_METHOD` (`ipc`/`legacy`). Référence complète : [docs/configuration.md](docs/configuration.md).
 
+### Où trouver le code de récupération UniFi
+
+Le mot de passe SSH de la sonnette (utilisateur `ubnt`) est le **code de récupération (Recovery Code)** de la sonnette dans UniFi Protect — pas le mot de passe de votre compte Ubiquiti.
+
+1. Ouvrez **UniFi Protect** (web ou mobile) et sélectionnez votre **G4 Doorbell Pro**.
+2. Ouvrez les **Settings** (⚙) de la sonnette.
+3. Allez dans **Manual Recovery** (selon la version de Protect : **Settings → System → Advanced**).
+4. Copiez le **Recovery Code**.
+
+Renseignez-le dans l’interface web (**⚙ Réglages → Code de récupération**), dans l’assistant (`docker exec -it doorbell-mqtt-unifi config`), ou via la variable d’environnement `UNIFI_PROTECT_RECOVERY_CODE`. L’UI/l’assistant l’enregistre dans `/config/secrets.env`.
+
 Build local (au lieu de l’image publiée) :
 
 ```bash

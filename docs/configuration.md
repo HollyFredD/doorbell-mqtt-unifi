@@ -268,6 +268,7 @@ Default: `UNIFI_PROTECT_RECOVERY_CODE`
 
 Name of the environment variable containing the SSH password.
 This value is the **variable name**, not the password itself.
+The SSH password is the doorbell's **UniFi Protect Recovery Code** (UniFi Protect → select the G4 Doorbell Pro → Settings → Manual Recovery, or Settings → System → Advanced depending on the Protect version). It can also be entered in the web UI (⚙ Settings → Recovery code), which stores it in `/config/secrets.env` (0600).
 
 Example:
 

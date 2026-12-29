@@ -8,6 +8,16 @@ This guide walks through deploying Unifi G4 Doorbell manager using Docker.
 - MQTT broker (Mosquitto or equivalent)
 - UniFi Protect G4 Doorbell Pro
 - SSH enabled for the doorbell
+- The doorbell's **UniFi Protect Recovery Code**
+
+### Where to find the UniFi Protect Recovery Code
+
+The service connects to the doorbell over SSH as user `ubnt`; its password is the doorbell's **Recovery Code** (not your Ubiquiti account password).
+
+1. Open **UniFi Protect** (web or mobile) and select your **G4 Doorbell Pro**.
+2. Open the doorbell's **Settings** (gear icon).
+3. Go to **Manual Recovery** (on some Protect versions: **Settings → System → Advanced**).
+4. Copy the **Recovery Code** and use it as `UNIFI_PROTECT_RECOVERY_CODE` (or in the web UI **⚙ Settings → Recovery code**).
 
 ---
 
@@ -17,10 +27,12 @@ This guide walks through deploying Unifi G4 Doorbell manager using Docker.
 docker run -d \
   --name doorbell-mqtt-unifi \
   --restart unless-stopped \
+  -p 8080:8080 \
   -e UNIFI_PROTECT_RECOVERY_CODE=your_recovery_code \
   -v /path/to/doorbell-mqtt-unifi/config:/config \
   -v /path/to/doorbell-mqtt-unifi/profiles:/profiles \
-  ghcr.io/chrishansentech/doorbell-mqtt-unifi:latest
+  -v /path/to/doorbell-mqtt-unifi/sounds:/sounds \
+  ghcr.io/hollyfredd/doorbell-mqtt-unifi:latest
 ```
 
 ---
