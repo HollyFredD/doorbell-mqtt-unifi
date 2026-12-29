@@ -193,6 +193,9 @@
     background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:var(--r-md);padding:16px}
   #it-preview{width:240px;height:240px;border-radius:12px;background:#000;image-rendering:auto}
   .tool-summary{font-size:.8rem;color:var(--text-dim);text-align:center}
+  .preview-box .badge{white-space:normal;text-align:center;line-height:1.35}
+  .constraints{display:flex;flex-wrap:wrap;gap:6px}
+  .constraints .badge{font-weight:650}
 
   /* Toast */
   .toasts{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:min(480px,92vw)}
@@ -407,7 +410,11 @@ function closeModal(){
     if(toolVideo.url) URL.revokeObjectURL(toolVideo.url);
     toolVideo = null;
   }
+  if(toolAnalyzeTimer){ clearTimeout(toolAnalyzeTimer); toolAnalyzeTimer = null; }
+  toolAnalyzeToken++;
+  toolAnalyzing = false;
   toolFrames = [];
+  toolOut = {frames:[], blob:null, size:0, trimmed:0, sourceCount:0};
 }
 
 /* ---------- profile selection / pending ---------- */
@@ -1157,16 +1164,28 @@ function openSettings(){
 }
 
 /* ---------- image tool ---------- */
+const UNIFI_IMG = {
+  FRAME_SIZE: 240,
+  MAX_BYTES: 1048576,
+  MAX_FRAMES: 60,
+  DEFAULT_FPS: 10,
+  DEFAULT_MAX_FRAMES: 24,
+};
+
 let toolImages = [];      // {img, url, name, width, height}
 let toolVideo = null;     // {el, url, name, width, height, duration}
 let toolPreviewTimer = null;
-let toolFrames = [];      // {img, sx, sy, sw, sh}
+let toolFrames = [];      // source frames: {img, sx, sy, sw, sh}
+let toolOut = {frames:[], blob:null, size:0, trimmed:0, sourceCount:0};
 let toolDur = 3;
 let toolFit = 'contain';
 let toolBg = '#000000';
 let toolCurrent = 0;
 let toolGen = 0;
 let toolBusy = false;
+let toolAnalyzing = false;
+let toolAnalyzeToken = 0;
+let toolAnalyzeTimer = null;
 
 function imageDimensions(file){
   return new Promise((resolve,reject)=>{
@@ -1241,13 +1260,17 @@ function slugify(s){
 function openImageTool(){
   const p = currentProfile(); if(!p) return;
   toolGen++;
+  toolAnalyzeToken++;
   if(toolPreviewTimer){ clearInterval(toolPreviewTimer); toolPreviewTimer=null; }
+  if(toolAnalyzeTimer){ clearTimeout(toolAnalyzeTimer); toolAnalyzeTimer=null; }
   toolImages.forEach(i=>{ if(i.url) URL.revokeObjectURL(i.url); });
   if(toolVideo){ try{ toolVideo.el.pause(); }catch(e){} if(toolVideo.url) URL.revokeObjectURL(toolVideo.url); }
   toolImages = [];
   toolVideo = null;
   toolFrames = [];
+  toolOut = {frames:[], blob:null, size:0, trimmed:0, sourceCount:0};
   toolBusy = false;
+  toolAnalyzing = false;
   toolDur = Math.min(10, Math.max(0.5, pending.durationMs || 3));
   toolFit = 'contain';
   toolBg = '#000000';
@@ -1259,6 +1282,12 @@ function openImageTool(){
       <button class="modal-x" data-close>${icon('x')}</button>
     </div>
     <div class="modal-body">
+      <div class="constraints">
+        <span class="badge dim">PNG · 1 seule image</span>
+        <span class="badge dim">240 × 240 px / frame</span>
+        <span class="badge dim">≤ 1 Mo (1 048 576 o)</span>
+        <span class="badge dim">≤ ${UNIFI_IMG.MAX_FRAMES} frames</span>
+      </div>
       <div class="tool-grid">
         <div style="display:flex;flex-direction:column;gap:14px">
           <div class="field">
@@ -1282,7 +1311,7 @@ function openImageTool(){
           </div>
           <div class="field" id="it-frames-field" style="display:none">
             <label for="it-frames" id="it-frames-label">Nombre de frames</label>
-            <input type="number" id="it-frames" min="1" max="60" value="1">
+            <input type="number" id="it-frames" min="1" max="${UNIFI_IMG.MAX_FRAMES}" value="1">
             <span class="hint" id="it-frames-hint"></span>
           </div>
           <div class="field" id="it-bg-field">
@@ -1298,9 +1327,10 @@ function openImageTool(){
         <div class="preview-box">
           <canvas id="it-preview" width="240" height="240"></canvas>
           <div class="tool-summary" id="it-summary">Choisissez une image ou une vidéo pour voir l’aperçu</div>
+          <div id="it-status" class="badge ok" style="display:none"></div>
         </div>
       </div>
-      <div class="note info">Le résultat est une planche PNG 240 × 240 par frame, compatible avec le carillon, envoyée dans le profil « ${esc(p.name)} ».</div>
+      <div class="note info">L’outil adapte automatiquement l’image au carillon : redimensionnement en 240 × 240 px par frame, recadrage/marges et réduction automatique du nombre de frames pour rester sous 1 Mo. Le résultat est envoyé dans le profil « ${esc(p.name)} ».</div>
     </div>
     <div class="modal-foot">
       <button class="btn" data-close>Annuler</button>
@@ -1318,35 +1348,50 @@ function openImageTool(){
     filesInput.value = '';
     if(!files.length) return;
     const gen = ++toolGen;
+    toolAnalyzeToken++;
+    if(toolAnalyzeTimer){ clearTimeout(toolAnalyzeTimer); toolAnalyzeTimer=null; }
     if(toolPreviewTimer){ clearInterval(toolPreviewTimer); toolPreviewTimer=null; }
     toolImages.forEach(i=>{ if(i.url) URL.revokeObjectURL(i.url); });
     if(toolVideo){ try{ toolVideo.el.pause(); }catch(e){} if(toolVideo.url) URL.revokeObjectURL(toolVideo.url); }
     toolImages = [];
     toolVideo = null;
     toolFrames = [];
+    toolOut = {frames:[], blob:null, size:0, trimmed:0, sourceCount:0};
     toolBusy = false;
+    toolAnalyzing = false;
     toolCurrent = 0;
     $('#it-use').disabled = true;
     $('#it-split-field').style.display = 'none';
     $('#it-frames-field').style.display = 'none';
     $('#it-summary').textContent = 'Chargement…';
+    setToolStatus('dim','Chargement…');
 
     if(files.length === 1 && isVideoFile(files[0])){
       try{
         toolVideo = await loadVideoFile(files[0]);
       }catch(e){
-        if(gen===toolGen){ toast('Impossible de lire cette vidéo','error'); $('#it-summary').textContent='Vidéo illisible'; }
+        if(gen===toolGen){ toast('Impossible de lire cette vidéo','error'); $('#it-summary').textContent='Vidéo illisible'; setToolStatus('warn','Vidéo illisible'); }
         return;
       }
       if(gen!==toolGen) return;
       const durTxt = toolVideo.duration > 0 ? ` · ${toolVideo.duration.toFixed(1)} s` : '';
       $('#it-file-info').textContent = `${toolVideo.name} — ${toolVideo.width}×${toolVideo.height} px${durTxt}`;
+      if(toolVideo.duration > 0){
+        toolDur = Math.min(10, Math.max(0.5, Math.round(toolVideo.duration * 10) / 10));
+        const ds = $('#it-dur');
+        if(ds) ds.value = Math.min(10, Math.max(0.5, toolDur));
+        const dl = $('#it-dur-val');
+        if(dl) dl.textContent = toolDur.toFixed(1) + ' s';
+      }
+      const suggested = toolVideo.duration > 0
+        ? Math.max(1, Math.min(UNIFI_IMG.DEFAULT_MAX_FRAMES, Math.max(4, Math.round(toolVideo.duration * UNIFI_IMG.DEFAULT_FPS))))
+        : Math.min(UNIFI_IMG.DEFAULT_MAX_FRAMES, 12);
       $('#it-frames-field').style.display = '';
       $('#it-frames-label').textContent = 'Nombre de frames à extraire';
-      $('#it-frames-hint').textContent = 'Extrait N images réparties uniformément sur toute la vidéo.';
-      framesInput.max = 60;
+      $('#it-frames-hint').textContent = `Extrait N images réparties sur la vidéo (suggéré : ${suggested} pour ${UNIFI_IMG.DEFAULT_FPS} i/s ; réduit ensuite si > 1 Mo).`;
+      framesInput.max = UNIFI_IMG.MAX_FRAMES;
       framesInput.disabled = false;
-      if(!parseInt(framesInput.value,10) || framesInput.value==='1') framesInput.value = 12;
+      framesInput.value = suggested;
       await extractVideoFrames(gen);
       return;
     }
@@ -1354,6 +1399,7 @@ function openImageTool(){
     if(files.some(isVideoFile)){
       toast('Choisissez une seule vidéo ou plusieurs images','error');
       $('#it-summary').textContent = 'Choisissez une image ou une vidéo';
+      setToolStatus('dim','');
       return;
     }
 
@@ -1364,10 +1410,15 @@ function openImageTool(){
         toolImages.push(loaded);
       }
     }catch(e){
-      if(gen===toolGen){ toast('Impossible de lire une des images','error'); $('#it-summary').textContent='Image illisible'; }
+      if(gen===toolGen){ toast('Impossible de lire une des images','error'); $('#it-summary').textContent='Image illisible'; setToolStatus('warn','Image illisible'); }
       return;
     }
     if(gen!==toolGen) return;
+
+    if(toolImages.length > UNIFI_IMG.MAX_FRAMES){
+      toast(`Maximum ${UNIFI_IMG.MAX_FRAMES} images retenues`,'info');
+      toolImages = toolImages.slice(0, UNIFI_IMG.MAX_FRAMES);
+    }
 
     if(toolImages.length === 1){
       const im = toolImages[0];
@@ -1377,9 +1428,9 @@ function openImageTool(){
       $('#it-file-info').textContent = `${im.name} — ${im.width}×${im.height} px`;
       $('#it-split-field').style.display = '';
       splitInput.checked = compatible;
-      framesInput.max = 60;
+      framesInput.max = UNIFI_IMG.MAX_FRAMES;
       framesInput.disabled = !compatible;
-      framesInput.value = Math.min(60, autoFrames);
+      framesInput.value = Math.min(UNIFI_IMG.MAX_FRAMES, autoFrames);
       $('#it-frames-field').style.display = '';
       updateImageFramesHint();
       rebuildToolFrames();
@@ -1400,7 +1451,7 @@ function openImageTool(){
           ? im.width/240
           : Math.max(2, Math.round(im.width / Math.max(1, im.height)));
       }
-      framesInput.value = cur;
+      framesInput.value = Math.min(UNIFI_IMG.MAX_FRAMES, cur);
     } else {
       framesInput.disabled = true;
       framesInput.value = 1;
@@ -1416,8 +1467,9 @@ function openImageTool(){
     toolFit = e.target.value;
     $('#it-bg-field').style.display = toolFit==='contain' ? '' : 'none';
     drawToolCurrent();
+    if(toolFrames.length) scheduleAnalyze();
   };
-  $('#it-bg').oninput = (e)=>{ toolBg = e.target.value; drawToolCurrent(); };
+  $('#it-bg').oninput = (e)=>{ toolBg = e.target.value; drawToolCurrent(); if(toolFrames.length) scheduleAnalyze(); };
   $('#it-dur').oninput = (e)=>{
     toolDur = parseFloat(e.target.value) || 3;
     $('#it-dur-val').textContent = toolDur.toFixed(1)+' s';
@@ -1425,6 +1477,15 @@ function openImageTool(){
     startToolPreview();
   };
   $('#it-use').onclick = useToolResult;
+}
+
+function setToolStatus(cls, text){
+  const el = $('#it-status');
+  if(!el) return;
+  if(!text){ el.style.display='none'; el.textContent=''; return; }
+  el.style.display='';
+  el.className = 'badge '+cls;
+  el.textContent = text;
 }
 
 function updateImageFramesHint(){
@@ -1453,15 +1514,20 @@ function scheduleVideoExtract(){
 async function extractVideoFrames(gen){
   if(!toolVideo) return;
   toolBusy = true;
+  toolAnalyzing = false;
+  toolAnalyzeToken++;
+  if(toolAnalyzeTimer){ clearTimeout(toolAnalyzeTimer); toolAnalyzeTimer=null; }
   toolFrames = [];
+  toolOut = {frames:[], blob:null, size:0, trimmed:0, sourceCount:0};
   if(toolPreviewTimer){ clearInterval(toolPreviewTimer); toolPreviewTimer=null; }
   const useBtn = $('#it-use'); if(useBtn) useBtn.disabled = true;
   const summary = $('#it-summary'); if(summary) summary.textContent = 'Extraction des frames…';
   const fpsEl = $('#it-fps'); if(fpsEl) fpsEl.textContent = '';
+  setToolStatus('dim','Extraction…');
   const framesInput = $('#it-frames');
   let n = parseInt(framesInput.value,10);
   if(!Number.isFinite(n) || n < 1) n = 1;
-  n = Math.min(60, n);
+  n = Math.min(UNIFI_IMG.MAX_FRAMES, n);
   framesInput.value = n;
 
   const v = toolVideo;
@@ -1485,17 +1551,20 @@ async function extractVideoFrames(gen){
   toolFrames = frames;
   toolCurrent = 0;
   toolBusy = false;
-  if(useBtn) useBtn.disabled = !toolFrames.length;
-  updateToolSummary();
-  startToolPreview();
+  scheduleAnalyze();
 }
 
 function rebuildToolFrames(){
   if(toolVideo){ updateToolSummary(); return; }
   toolFrames = [];
+  toolOut = {frames:[], blob:null, size:0, trimmed:0, sourceCount:0};
   if(!toolImages.length){
     toolBusy = false;
+    toolAnalyzing = false;
+    toolAnalyzeToken++;
+    if(toolAnalyzeTimer){ clearTimeout(toolAnalyzeTimer); toolAnalyzeTimer=null; }
     updateToolSummary();
+    startToolPreview();
     return;
   }
   if(toolImages.length > 1){
@@ -1511,7 +1580,7 @@ function rebuildToolFrames(){
       const framesInput = $('#it-frames');
       let n = parseInt(framesInput.value,10);
       if(!Number.isFinite(n) || n < 1) n = 1;
-      n = Math.min(60, n);
+      n = Math.min(UNIFI_IMG.MAX_FRAMES, n);
       framesInput.value = n;
       const sw = im.width / n;
       for(let i=0;i<n;i++){
@@ -1522,18 +1591,16 @@ function rebuildToolFrames(){
   }
   toolCurrent = 0;
   toolBusy = false;
-  $('#it-use').disabled = !toolFrames.length;
-  updateToolSummary();
-  startToolPreview();
+  scheduleAnalyze();
 }
 
-function drawFrameTo(ctx, frame, dx, dy, size){
+function drawFrameTo(ctx, frame, dx, dy, size, fit, bg){
   ctx.save();
   ctx.beginPath();
   ctx.rect(dx, dy, size, size);
   ctx.clip();
-  if(toolFit === 'contain'){
-    ctx.fillStyle = toolBg;
+  if(fit === 'contain'){
+    ctx.fillStyle = bg;
     ctx.fillRect(dx, dy, size, size);
     const scale = Math.min(size/frame.sw, size/frame.sh);
     const dw = frame.sw*scale, dh = frame.sh*scale;
@@ -1550,61 +1617,220 @@ function drawFrameTo(ctx, frame, dx, dy, size){
   }
   ctx.restore();
 }
-function drawToolFrameTo(canvas, frame, dx, dy, size){
-  drawFrameTo(canvas.getContext('2d'), frame, dx, dy, size);
+
+function buildSpriteBlob(frames, fit, bg){
+  const size = UNIFI_IMG.FRAME_SIZE;
+  const canvas = document.createElement('canvas');
+  canvas.width = size * frames.length;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  for(let i=0;i<frames.length;i++){
+    drawFrameTo(ctx, frames[i], i*size, 0, size, fit, bg);
+  }
+  return new Promise((resolve,reject)=>{
+    canvas.toBlob((blob)=>{
+      if(blob) resolve(blob);
+      else reject(new Error('Génération du PNG impossible'));
+    }, 'image/png');
+  });
 }
+
+function pickFrames(frames, count){
+  if(count >= frames.length) return frames.slice();
+  if(count <= 1) return [frames[0]];
+  const out = [];
+  for(let i=0;i<count;i++){
+    const idx = Math.round(i * (frames.length - 1) / (count - 1));
+    if(out.length && out[out.length-1] === frames[idx]) continue;
+    out.push(frames[idx]);
+  }
+  return out;
+}
+
+function effectiveToolFrames(){
+  return (toolOut.frames && toolOut.frames.length) ? toolOut.frames : toolFrames;
+}
+
+function scheduleAnalyze(){
+  toolAnalyzeToken++;
+  if(toolAnalyzeTimer) clearTimeout(toolAnalyzeTimer);
+  toolOut = {frames:[], blob:null, size:0, trimmed:0, sourceCount:toolFrames.length};
+  toolAnalyzing = true;
+  const useBtn = $('#it-use'); if(useBtn) useBtn.disabled = true;
+  updateToolSummary();
+  startToolPreview();
+  toolAnalyzeTimer = setTimeout(()=>{
+    toolAnalyzeTimer = null;
+    analyzeToolOutput();
+  }, 30);
+}
+
+async function analyzeToolOutput(){
+  const token = ++toolAnalyzeToken;
+  if(toolAnalyzeTimer){ clearTimeout(toolAnalyzeTimer); toolAnalyzeTimer=null; }
+  const src = toolFrames.slice();
+  if(!src.length){
+    toolAnalyzing = false;
+    toolOut = {frames:[], blob:null, size:0, trimmed:0, sourceCount:0};
+    updateToolSummary();
+    startToolPreview();
+    return;
+  }
+  toolAnalyzing = true;
+  const useBtn = $('#it-use'); if(useBtn) useBtn.disabled = true;
+  updateToolSummary();
+  const fit = toolFit, bg = toolBg;
+  try{
+    let blob = await buildSpriteBlob(src, fit, bg);
+    if(token!==toolAnalyzeToken) return;
+    let frames = src;
+    let trimmed = 0;
+    if(blob.size > UNIFI_IMG.MAX_BYTES && src.length > 1){
+      let lo = 1, hi = src.length - 1;
+      let best = null, bestBlob = null;
+      while(lo <= hi){
+        if(token!==toolAnalyzeToken) return;
+        const mid = Math.floor((lo + hi) / 2);
+        const picked = pickFrames(src, mid);
+        const b = await buildSpriteBlob(picked, fit, bg);
+        if(token!==toolAnalyzeToken) return;
+        if(b.size <= UNIFI_IMG.MAX_BYTES){ best = picked; bestBlob = b; lo = mid + 1; }
+        else hi = mid - 1;
+      }
+      if(!best){
+        const b1 = await buildSpriteBlob([src[0]], fit, bg);
+        if(token!==toolAnalyzeToken) return;
+        best = [src[0]];
+        bestBlob = b1;
+      }
+      frames = best;
+      blob = bestBlob;
+      trimmed = src.length - best.length;
+    }
+    if(blob.size > UNIFI_IMG.MAX_BYTES){
+      toolOut = {frames:[], blob:null, size:blob.size, trimmed, sourceCount:src.length};
+    } else {
+      toolOut = {frames, blob, size:blob.size, trimmed, sourceCount:src.length};
+    }
+  }catch(e){
+    if(token!==toolAnalyzeToken) return;
+    toolOut = {frames:[], blob:null, size:0, trimmed:0, sourceCount:src.length, error:e.message || 'Erreur'};
+  } finally {
+    if(token===toolAnalyzeToken){
+      toolAnalyzing = false;
+      if(useBtn) useBtn.disabled = !toolOut.blob;
+      toolCurrent = 0;
+      updateToolSummary();
+      startToolPreview();
+    }
+  }
+}
+
+async function ensureToolOutput(){
+  if(toolAnalyzeTimer){ clearTimeout(toolAnalyzeTimer); toolAnalyzeTimer=null; }
+  if(!toolOut.blob){
+    await analyzeToolOutput();
+  }
+  if(!toolOut.blob){
+    throw new Error(toolOut.error || 'Image trop lourde (limite 1 Mo)');
+  }
+  return toolOut;
+}
+
 function drawToolCurrent(){
-  if(!toolFrames.length) return;
+  const frames = effectiveToolFrames();
+  if(!frames.length) return;
   const c = $('#it-preview'); if(!c) return;
   const ctx = c.getContext('2d');
   ctx.clearRect(0,0,240,240);
   ctx.fillStyle = '#000';
   ctx.fillRect(0,0,240,240);
-  drawFrameTo(ctx, toolFrames[toolCurrent % toolFrames.length], 0, 0, 240);
+  drawFrameTo(ctx, frames[toolCurrent % frames.length], 0, 0, 240, toolFit, toolBg);
 }
+
 function updateToolSummary(){
-  if(toolBusy) return;
-  const n = toolFrames.length;
-  if(!n){ $('#it-summary').textContent = 'Choisissez une image ou une vidéo pour voir l’aperçu'; $('#it-fps').textContent=''; return; }
-  $('#it-summary').textContent = `${n} frame${n>1?'s':''} · ${toolDur.toFixed(1)} s · ${(n/toolDur).toFixed(1)} images/s`;
-  $('#it-fps').textContent = `${(n/toolDur).toFixed(1)} images/seconde`;
+  const summary = $('#it-summary');
+  if(!summary) return;
+  const fpsEl = $('#it-fps');
+  if(toolBusy){
+    setToolStatus('dim','Extraction…');
+    return;
+  }
+  if(toolAnalyzing){
+    summary.textContent = 'Analyse de la taille et adaptation à la limite 1 Mo…';
+    if(fpsEl) fpsEl.textContent = '';
+    setToolStatus('dim','Analyse…');
+    return;
+  }
+  if(!toolFrames.length){
+    summary.textContent = 'Choisissez une image ou une vidéo pour voir l’aperçu';
+    if(fpsEl) fpsEl.textContent = '';
+    setToolStatus('', '');
+    return;
+  }
+  if(toolOut.error){
+    summary.textContent = toolOut.error;
+    if(fpsEl) fpsEl.textContent = '';
+    setToolStatus('warn','Erreur');
+    return;
+  }
+  if(!toolOut.blob){
+    if(toolOut.size > UNIFI_IMG.MAX_BYTES){
+      summary.textContent = 'Image trop lourde même avec 1 frame';
+      if(fpsEl) fpsEl.textContent = '';
+      setToolStatus('warn','Hors limite 1 Mo');
+    } else {
+      summary.textContent = 'Prêt…';
+      if(fpsEl) fpsEl.textContent = '';
+      setToolStatus('','');
+    }
+    return;
+  }
+  const n = toolOut.frames.length;
+  const ko = Math.max(1, Math.round(toolOut.size / 1024));
+  summary.textContent = `${n} frame${n>1?'s':''} · ${toolDur.toFixed(1)} s · ${(n/toolDur).toFixed(1)} images/s`;
+  if(fpsEl) fpsEl.textContent = `${(n/toolDur).toFixed(1)} images/seconde`;
+  if(toolOut.trimmed > 0){
+    setToolStatus('warn', `Auto-ajusté : ${n} frame${n>1?'s':''} sur ${toolOut.sourceCount} · ${ko} Ko / 1024 Ko`);
+  } else {
+    setToolStatus('ok', `Conforme UniFi · ${ko} Ko / 1024 Ko`);
+  }
 }
+
 function startToolPreview(){
   if(toolBusy) return;
-  if(toolPreviewTimer) clearInterval(toolPreviewTimer);
-  if(!toolFrames.length){
-    const c=$('#it-preview');
-    if(c){ const ctx=c.getContext('2d'); ctx.fillStyle='#000'; ctx.fillRect(0,0,240,240); }
+  if(toolPreviewTimer){ clearInterval(toolPreviewTimer); toolPreviewTimer=null; }
+  const frames = effectiveToolFrames();
+  if(!frames.length){
+    const c = $('#it-preview');
+    if(c){ const ctx = c.getContext('2d'); ctx.fillStyle = '#000'; ctx.fillRect(0,0,240,240); }
     return;
   }
   toolCurrent = 0;
   drawToolCurrent();
-  const frameMs = Math.max(30, (toolDur*1000)/toolFrames.length);
+  const frameMs = Math.max(30, (toolDur * 1000) / frames.length);
   toolPreviewTimer = setInterval(()=>{
     if(!$('#it-preview')){ clearInterval(toolPreviewTimer); toolPreviewTimer=null; return; }
-    toolCurrent = (toolCurrent+1) % toolFrames.length;
+    const fr = effectiveToolFrames();
+    if(!fr.length) return;
+    toolCurrent = (toolCurrent + 1) % fr.length;
     drawToolCurrent();
   }, frameMs);
 }
 
 async function useToolResult(){
   if(!toolFrames.length || !currentProfile()) return;
-  const btn = $('#it-use'); btn.disabled = true;
-  const old = btn.innerHTML; btn.innerHTML = '<span class="spin"></span><span>Préparation…</span>';
+  const gen = toolGen;
+  const btn = $('#it-use');
+  const old = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span><span>Préparation…</span>';
   try{
-    const n = toolFrames.length;
-    const canvas = document.createElement('canvas');
-    canvas.width = 240 * n;
-    canvas.height = 240;
-    const ctx = canvas.getContext('2d');
-    for(let i=0;i<n;i++){
-      drawFrameTo(ctx, toolFrames[i], i*240, 0, 240);
-    }
-    const blob = await new Promise((resolve)=>canvas.toBlob(resolve,'image/png'));
-    if(!blob){ throw new Error('Génération du PNG impossible'); }
-    if(blob.size > 1048576){
-      throw new Error('Image trop lourde ('+(blob.size/1024|0)+' Ko). Réduisez le nombre de frames.');
-    }
+    const out = await ensureToolOutput();
+    if(gen !== toolGen) return;
+    const frames = out.frames;
+    const n = frames.length;
+    const blob = out.blob;
     const srcName = toolVideo ? toolVideo.name : (toolImages[0] ? toolImages[0].name : 'image');
     const base = slugify((srcName || 'image').replace(/\.[^.]+$/,''));
     const fname = base + '.png';
@@ -1623,7 +1849,7 @@ async function useToolResult(){
     dirty = true;
     closeModal();
     render();
-    toast(`Image prête (${n} frame${n>1?'s':''}) — pensez à synchroniser`,'success');
+    toast(`Image prête (${n} frame${n>1?'s':''}, ${Math.max(1,Math.round(blob.size/1024))} Ko) — pensez à synchroniser`,'success');
   }catch(e){
     toast(humanErr(e),'error');
     btn.disabled = false; btn.innerHTML = old;

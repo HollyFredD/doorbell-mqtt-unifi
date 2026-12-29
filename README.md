@@ -308,9 +308,11 @@ The interface is a single simple page:
   doorbell's live image/sound into a new profile (IPC), and see whether the selected
   profile is **Synchronisé** with the doorbell or **Non synchronisé**.
 - **Image de l’écran** — preview the animation, upload a compatible PNG sprite sheet
-  (240×N px), adjust the display duration, or use **Préparer une image**: crop/resize
-  any image to 240×240, split or combine frames, preview the animation and generate a
-  ready-to-use PNG strip.
+  (240×N px), adjust the display duration, or use **Préparer une image**: choose
+  images or an MP4/WebM, the tool automatically fits frames to 240×240 (contain or
+  cover), picks a sensible frame count, previews the animation and **auto-reduces
+  frames** to stay within UniFi limits (horizontal sprite sheet, 240×240 per frame,
+  ≤ 1 MiB, max 60 frames).
 - **Sonnerie** — preview the sound, upload an OGG/WAV file and adjust the volume.
 - **Enregistrer** saves the profile locally; **Synchroniser avec le carillon** saves
   and applies it to the doorbell.

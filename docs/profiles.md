@@ -70,7 +70,10 @@ Name of the animation file in the profile directory.
 
 Must be a `.png` file.
 
-The PNG must be formatted correctly for the doorbell (sprite sheet style animation and each sprite is 240x240px).
+The PNG must be formatted correctly for the doorbell: a **horizontal sprite sheet**
+(one row) where each frame is **240×240 px**, so the image is
+`(240 × frame_count) × 240 px`. The file size must be **1,048,576 bytes (1 MiB) or
+less** (doorbell `whitelist.cfg` / upload limit).
 
 ## welcome.count
 
@@ -78,7 +81,9 @@ Number of frames in the animation.
 
 This must match the number of frames encoded in the PNG sprite sheet.
 
-Incorrect values may result in playback glitches.
+Incorrect values may result in playback glitches. The web image tool caps at
+60 frames and automatically reduces the number of frames (uniformly dropping extra
+frames) when the generated PNG would exceed 1 MiB.
 
 ## welcome.durationMs
 
