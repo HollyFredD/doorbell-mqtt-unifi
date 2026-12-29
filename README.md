@@ -1,397 +1,134 @@
 # Unifi G4 Doorbell manager
 
-![CI](https://github.com/ChrisHansenTech/doorbell-mqtt-unifi/actions/workflows/ci.yml/badge.svg?branch=main)
-![Release](https://github.com/ChrisHansenTech/doorbell-mqtt-unifi/actions/workflows/release.yml/badge.svg)
-![Version](https://img.shields.io/github/v/release/ChrisHansenTech/doorbell-mqtt-unifi)
-![License](https://img.shields.io/github/license/ChrisHansenTech/doorbell-mqtt-unifi)
+**English** · [Français](README.fr.md)
 
-**Unifi G4 Doorbell manager** is a lightweight, Rust-based service that bridges
-**UniFi Protect G4 Doorbell Pro** devices with **MQTT** and **Home Assistant**.
+![CI](https://github.com/HollyFredD/doorbell-mqtt-unifi/actions/workflows/ci.yml/badge.svg?branch=main)
 
-It enables fast, local-only control of custom animations, sounds, and profile assets — without cloud dependencies or manual SSH scripting.
+A lightweight Rust service (single Docker container) that lets you manage the **UniFi G4 Doorbell Pro** welcome screen and ringtone from a simple web UI or Home Assistant, fully locally over MQTT.
 
-Designed for reliability, speed, and clean Home Assistant integration.
+No cloud, no polling, no agent on the doorbell.
 
-> **Release Channels**
-> - `:latest` → Stable release  
-> - `:dev` → Development/nightly build (may contain bugs)
+![Web interface](docs/images/ui-en.png)
 
-## Device Support
+## What it does
 
-**Supported:**
-- UniFi G4 Doorbell Pro
+- **Profiles**: create, rename, delete, import/export (`.carillon` package) and store a welcome image + ringtone + settings.
+- **Image tool**: pick an image, several images or a MP4/WebM video → the tool automatically resizes to **240×240 per frame**, picks frames, previews the animation and reduces the frame count to stay under the UniFi limits (horizontal PNG sprite, **≤ 1 MiB**, ≤ 60 frames).
+- **Ringtone**: upload OGG/WAV, listen in the browser, set a **global volume** shared by all profiles.
+- **Read from doorbell**: pull the doorbell’s current live image/sound into a new profile.
+- **Sync status**: shows whether a profile matches what is currently on the doorbell.
+- **5 languages**: French, English, German, Dutch, Japanese (flags selector, top right).
+- **Home Assistant**: only two entities — a **Profile** select (applies immediately) and a **Ringtone volume** number.
+- **Multi-doorbell**: one container per doorbell, differentiated with `MQTT_INSTANCE`.
 
-**Not Supported:**
-- UniFi G4 Doorbell Lite (no screen)
-- UniFi G6 Entry (no screen)
-- UniFi G6 Entry Pro (touchscreen)
+![Image preparation tool](docs/images/image-tool.png)
 
-## Why Use It?
-
-- Apply animation & sound changes in under 2 seconds (IPC mode)
-- Ad-hoc doorbell SFX
-- Native Home Assistant MQTT Discovery integration
-- Clean multi-doorbell support (one container per device)
-- Docker-first deployment model
-
-No polling. No background agent on the doorbell. No cloud round trips.
-
-## Supported Architectures
-
-The container image is published as a multi-architecture image and
-automatically pulls the correct platform for your system.
-
-Supported container platforms:
-
-- `linux/amd64`
-- `linux/arm64`
-
-Validated environments:
-
-- Docker on `linux/amd64`
-- Docker on `linux/arm64` (Raspberry Pi 4)
-- Native build on Ubuntu under WSL2
-- Native build on Raspberry Pi OS Lite 64-bit
-
-The service is written in Rust and has been validated on both x86_64
-and ARM64 systems.
-
-## Apply Methods
-
-The service supports two methods for applying animations and sounds.
-
-### IPC (Recommended)
-
-The IPC (Inter-process Communication) method:
-
-* Uploads IPC payloads for `customAnimations` and `customSounds`
-* Updates the doorbell’s in-memory configuration
-* Does **not** restart doorbell processes
-
-Typical update time: **< 2 seconds**
-
-* New installations of **v0.2.0+ default to IPC**.
-* Some advanced features require IPC.
-
-### Legacy
-
-The legacy method:
-
-1. Downloads existing `.conf` files
-2. Patches them
-3. Uploads updates
-4. Restarts relevant doorbell processes
-
-Typical update time: **~30 seconds**
-
-If upgrading from a version prior to v0.2.0 and the `unifi` section does not exist in `config.json`, the service defaults to `legacy` to preserve existing behavior.
-
-You can override the method at any time:
+## How it works
 
 ```
-UNIF_APPLY_METHOD=IPC
+Web UI (browser) ─┐
+                  ├─► doorbell container ──SSH──► UniFi G4 Doorbell Pro
+Home Assistant ───┘          │
+      (MQTT)                 └── MQTT ──► broker
 ```
 
-## Multi‑Doorbell Support
+1. You build a profile locally in `/profiles/<name>/` (image, sound, `profile.json`).
+2. When applied, the container uploads the assets to the doorbell over SSH and activates them (fast in-memory IPC by default).
+3. Home Assistant discovers the device through MQTT and receives the two controls.
 
-Each container represents **one doorbell**.
+## Quick start (Docker)
 
-To run multiple doorbells, deploy multiple containers with different instances:
+Requirements: a UniFi G4 Doorbell Pro, its **UniFi Protect recovery code**, and an MQTT broker (e.g. Mosquitto).
 
-```
-MQTT_INSTANCE=front_door
-MQTT_INSTANCE=back_door
-```
-
-The instance value controls:
-
-- MQTT topic namespacing
-- MQTT client ID
-- Home Assistant discovery identifiers
-- Entity unique IDs
-
-### Human‑Readable Device Names
-
-The service automatically formats the instance name for display in Home Assistant:
-
-* Dashes (`-`) and underscores (`_`) become spaces
-* The first letter of each word is capitalized
-
-Example:
-
-```
-MQTT_INSTANCE=front_door
+```yaml
+services:
+  doorbell:
+    image: ghcr.io/hollyfredd/doorbell-mqtt-unifi:latest
+    container_name: doorbell-mqtt-unifi
+    restart: unless-stopped
+    ports:
+      - "8080:8080"          # web interface
+    environment:
+      - TZ=Europe/Paris
+      - MQTT_HOST=mqtt
+      - MQTT_USERNAME=hass
+      - MQTT_PASSWORD=change-me
+      - MQTT_INSTANCE=doorbell
+      - UNIFI_PROTECT_RECOVERY_CODE=your-recovery-code
+    volumes:
+      - ./config:/config
+      - ./profiles:/profiles
+      - ./sounds:/sounds
 ```
 
-Displays as:
+Start with `docker compose up -d`, then open **`http://<docker-host>:8080`**.
 
-```
-(Front Door)
-```
-
-⚠️ Changing `MQTT_INSTANCE` after initial setup will create a new device in Home Assistant because unique IDs are derived from it.
-
-## Home Assistant Integration
-
-The service publishes MQTT discovery payloads so Home Assistant automatically creates entities for control and status.
-
-Only two entities are exposed:
-
-- **Profil** (`select`) — choose any profile available in the web interface; selecting
-  it applies the profile to the doorbell immediately.
-- **Volume sonnerie** (`number`, 0–100) — global ringtone volume, applied immediately
-  and persisted across profile changes.
-
-All other entities from older versions are hidden and their retained discovery topics
-are cleared automatically. Automation is fully local via MQTT.
-
-## Profile Validation
-
-The service includes a profile validation system to confirm that the
-configuration currently applied to the doorbell matches the expected
-profile state.
-
-This helps detect situations where:
-
--   Another instance of the service modified the doorbell
--   Manual configuration changes were applied
--   The doorbell restarted and lost its in-memory configuration
--   A profile failed to apply correctly
-
-### How It Works
-
-When a profile is applied, the service:
-
-1.  Collects the full animation and sound configuration.
-2.  Sorts the configuration deterministically.
-3.  Computes a SHA-256 hash of the profile state.
-4.  Saves the result to:
-
-```sh
-/config/last_applied.json
-```
-
-Example:
-
-``` json
-{
-  "schemaVersion": 1,
-  "profileName": "Test Config",
-  "isPreset": false,
-  "applyMethod": "ipc",
-  "appliedAt": 1772924270,
-  "hash": "c640634b28af478afd9a49abf3e5a8d4869ad0fd0c4e39c7559183d0a9a62b24"
-}
-```
-
-### Validation Process
-
-When the Validate Profile button is triggered from Home Assistant:
-
-1.  The service reads the doorbell's current configuration via IPC.
-2.  The configuration is normalized and hashed.
-3.  The computed hash is compared against the stored hash.
-
-Possible results:
-
-  | Result      | Meaning |
-  |-------------|---------|
-  | match       | Doorbell configuration matches the expected profile |
-  | mismatch    | Doorbell configuration differs from the expected profile |
-  | unknown     | No previous state hash exists or validation cannot be performed |
-  | unsupported | Apply method is configured as legacy, the feature only works with IPC |
-
-
-### Home Assistant Entities
-
-Button
-
--   Validate Profile\
-    Triggers a validation check against the currently running doorbell
-    configuration.
-
-Button
-
--   Reapply last profile\
-    Triggers the service to apply the profile saved in `last_applied.json` back to the doorbell
-
-Sensors
-
--   Profile Validation\
-    Reports match, mismatch, or unknown.
-
-These diagnostic values help troubleshoot configuration drift
-
-## Ad-Hoc Sound Effects (SFX)
-
-In addition to profile-based ring sounds, the service supports ad-hoc sound effects (SFX).
-
-This allows Home Assistant users to trigger custom sounds on the doorbell at any time, 
-independently of UniFi Protect’s ring/visitor tone configuration.
-
-### Features
-
-- Uses the doorbell’s built-in `playSound.sh`
-- Supports `.ogg` and `.wav`
-- Global volume control (0–100)
-- Preset-based dropdown (no raw JSON required)
-- No Protect config changes
-- No service restart required
-- No doorbell process restart
-
-Playback typically begins in under 1 second.
-
-### How It Works
-
-1. Select an SFX preset in Home Assistant.
-2. The file is uploaded to:
-   `/tmp/doorbell-mqtt-unifi/sfx/<unique_filename>`
-3. The service executes:
-   `playSound.sh /tmp/doorbell-mqtt-unifi/sfx/<unique_filename> -v <volume>`
-4. The temporary file is removed after playback.
-5. Status is published via MQTT.
-
-SFX playback is mutex-protected to prevent concurrent executions.
-
-## Quick Start (Docker Recommended)
-
-On first startup, if `/config/config.json` does not exist, the container generates a sample configuration file.
-
-Required environment variable:
-
-- `UNIFI_PROTECT_RECOVERY_CODE`
-
-Minimal example:
+Configuration can also be done interactively in the container (MQTT broker, doorbell IP, recovery code, apply method):
 
 ```bash
-docker run -d \
-  --name doorbell-mqtt-unifi \
-  --restart unless-stopped \
-  -e UNIFI_PROTECT_RECOVERY_CODE=your_recovery_code \
-  -v /path/to/config:/config \
-  -v /path/to/profiles:/profiles \
-  -v /path/to/sounds:/sounds \
-  ghcr.io/chrishansentech/doorbell-mqtt-unifi:latest
+docker exec -it doorbell-mqtt-unifi config
 ```
 
-Restart the container after modifying `config.json`.
+Optional environment variables: `MQTT_PORT` (1883), `MQTT_PREFIX` (`chrishansentech`), `MQTT_INSTANCE`, `SSH_HOST`, `SSH_PORT`, `UNIF_APPLY_METHOD` (`ipc`/`legacy`). Full reference: [docs/configuration.md](docs/configuration.md).
 
-## Web Interface
-
-The service embeds a **web configuration interface** (no extra components), served by
-default on **port 8080**. It is mobile-first and works from any browser on your LAN —
-no authentication is built in, so only expose it on a trusted network.
-
-```
-docker run -d \
-  --name doorbell-mqtt-unifi \
-  --restart unless-stopped \
-  -p 8080:8080 \
-  -e UNIFI_PROTECT_RECOVERY_CODE=your_recovery_code \
-  -v /path/to/config:/config \
-  -v /path/to/profiles:/profiles \
-  -v /path/to/sounds:/sounds \
-  ghcr.io/chrishansentech/doorbell-mqtt-unifi:latest
-```
-
-Then open `http://<docker-host>:8080`.
-
-### What you can do
-
-The interface is a single simple page:
-
-- **Profile bar** — pick a profile, create one (+), rename it, delete it, read the
-  doorbell's live image/sound into a new profile (IPC), and see whether the selected
-  profile is **Synchronisé** with the doorbell or **Non synchronisé**.
-- **Image de l’écran** — preview the animation, upload a compatible PNG sprite sheet
-  (240×N px), adjust the display duration, or use **Préparer une image**: choose
-  images or an MP4/WebM, the tool automatically fits frames to 240×240 (contain or
-  cover), picks a sensible frame count, previews the animation and **auto-reduces
-  frames** to stay within UniFi limits (horizontal sprite sheet, 240×240 per frame,
-  ≤ 1 MiB, max 60 frames).
-- **Sonnerie** — preview the sound, upload an OGG/WAV file and adjust the volume.
-- **Enregistrer** saves the profile locally; **Synchroniser avec le carillon** saves
-  and applies it to the doorbell.
-- **📦 Importer / exporter** — export a profile as a single `.carillon` file (JSON with
-  `profile.json` settings plus base64-encoded image and sound), and import it back as a
-  new profile.
-- **⚙️ Réglages** — essential MQTT settings, doorbell address, recovery code (saved to
-  `/config/secrets.env`) and apply method. Configuration changes require a container
-  restart (Docker environment variables still take precedence).
-
-Doorbell actions triggered from the web UI go through the same engine as Home Assistant
-and stay in sync (status/errors are still published over MQTT).
-
-### Environment variables
-
-| Variable               | Default   | Description                                            |
-|------------------------|-----------|--------------------------------------------------------|
-| `DOORBELL_WEB_ENABLED` | `1`       | Set to `0` to disable the web interface.               |
-| `DOORBELL_WEB_BIND`    | `0.0.0.0` | Address to bind (use `127.0.0.1` for localhost only).  |
-| `DOORBELL_WEB_PORT`    | `8080`    | TCP port for the interface.                            |
-
-## Native Build
-
-Although Docker is the recommended deployment method, the service can also be built and run directly on Linux.
-
-Requirements:
-
-- A Rust toolchain (1.88 or newer), installed with [rustup](https://rustup.rs)
-- `build-essential`, `pkg-config` and `libssl-dev` (libssh2 is built from source by Cargo)
-
-Example for Debian, Ubuntu, or Raspberry Pi OS:
+Local build (instead of the published image):
 
 ```bash
-sudo apt update
-sudo apt install -y build-essential pkg-config libssl-dev
+docker build -t doorbell-mqtt-unifi:web .
 ```
 
-Build and run:
+## Home Assistant
 
-```bash
-git clone https://github.com/ChrisHansenTech/doorbell-mqtt-unifi.git
-cd doorbell-mqtt-unifi
-cargo build --release
-./target/release/doorbell-mqtt-unifi
+The service uses **MQTT Discovery**. With the MQTT integration enabled in HA, a device **Unifi G4 Doorbell manager** appears automatically with only two controls:
+
+| Entity | Type | Use |
+|---|---|---|
+| **Profil** | `select` | Lists every profile available in the web UI; selecting one applies it to the doorbell immediately |
+| **Volume sonnerie** | `number` (0–100) | Global ringtone volume, applied immediately and kept across profile changes |
+
+Example: switch profile automatically from a calendar/automation:
+
+```yaml
+actions:
+  - action: select.select_option
+    target:
+      entity_id: select.doorbell_mqtt_unifi_doorbell_profile   # check your entity ID in HA
+    data:
+      option: "christmas"
 ```
 
-Run the tests with `cargo test`.
+Adjust the volume:
 
-### Runtime Paths
-
-When running natively, the service expects the same default paths used by the Docker container.
-
-Default values:
-
-| Environment Variable          | Default               |
-| ----------------------------- | --------------------- |
-| `DOORBELL_CONFIG_PATH`        | `/config/config.json` |
-| `DOORBELL_STATE_DIR`          | `/config/state`       |
-| `DOORBELL_PROFILES_DIR`       | `/profiles`           |
-| `DOORBELL_SOUNDS_DIR`         | `/sounds`             |
-
-If these environment variables are not set, the service will use the defaults above.
-
-When running outside Docker, you will typically want to override them.
-
-Example:
-
-```bash
-export DOORBELL_CONFIG_PATH=./config/config.json  
-export DOORBELL_STATE_DIR=./config/state  
-export DOORBELL_PROFILES_DIR=./profiles  
-export DOORBELL_SOUNDS_DIR=./sounds
+```yaml
+actions:
+  - action: number.set_value
+    target:
+      entity_id: number.doorbell_mqtt_unifi_doorbell_ring_volume
+    data:
+      value: 70
 ```
 
-You can also load them from a `.env` file:
+The profile list in HA is refreshed automatically when profiles are added, renamed, deleted or imported. See [docs/home-assistant.md](docs/home-assistant.md).
 
-```bash
-set -a  
-source .env  
-set +a  
-./doorbell-mqtt-unifi
-```
+## Profiles and packages
+
+A profile is a directory under `/profiles/<name>/`:
+
+- `profile.json` — settings (display duration, frames, volume, loop, enabled…)
+- a PNG sprite sheet (`240×240` per frame, horizontal, ≤ 1 MiB)
+- an OGG or WAV ringtone (≤ 1 MiB)
+
+Use **📦 Import / export** in the web UI to download the current profile as a single **`.carillon`** file or import one as a new profile. Details: [docs/profiles.md](docs/profiles.md).
+
+![Import / export](docs/images/package.png)
+
+## More
+
+- [Configuration reference](docs/configuration.md)
+- [Profiles & image constraints](docs/profiles.md)
+- [Home Assistant integration](docs/home-assistant.md)
+- [Getting started / troubleshooting](docs/getting-started.md)
 
 ## License
 
-MIT License — see `LICENSE`.
+MIT — see [LICENSE](LICENSE). This is a fork of ChrisHansenTech's Doorbell MQTT UniFi project, now maintained as **Unifi G4 Doorbell manager** (v1.0.0).
