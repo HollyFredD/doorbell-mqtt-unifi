@@ -215,7 +215,8 @@
   .foot a svg{width:16px;height:16px}
   .foot-fixed{position:fixed;left:18px;bottom:22px;z-index:45}
   @media(max-width:700px){
-    .foot-fixed{position:static;margin:22px 0 0 2px}
+    .foot-fixed{position:fixed;left:16px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:45}
+    .wrap{padding-bottom:140px}
   }
   .boot{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:300}
   .boot.hide{display:none}
