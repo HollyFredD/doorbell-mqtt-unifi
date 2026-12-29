@@ -86,6 +86,9 @@ Contrôle le son joué à l’appui sur le bouton du carillon.
   (JSON avec réglages + image/son en base64) et l’importe comme nouveau profil.
 - **Banque GIF** : dans *Préparer une image*, le panneau **Banque GIF** recherche/parcourt
   les GIF tendances via Giphy (rating `g`) et charge le GIF choisi dans le même pipeline.
+- **Banque de sons** : dans *Préparer un son*, le panneau **Banque de sons** recherche sur
+  Freesound (CC0 par défaut, durées 0,1–20 s), écoute les sons et charge l’aperçu choisi dans
+  le pipeline de conversion WAV.
 - **Badge de statut** : compare le profil sélectionné à l’état live du carillon
   (**Synchronisé** / **Non synchronisé**). Le statut dépend de l’IPC ; en mode legacy il est
   indisponible.

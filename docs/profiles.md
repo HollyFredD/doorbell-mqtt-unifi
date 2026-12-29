@@ -82,6 +82,9 @@ Controls the sound played when the doorbell button is pressed.
   settings + base64 image/sound) and import it as a new profile.
 - **GIF library**: inside *Prepare an image*, the **GIF library** panel searches/browses
   trending GIFs via Giphy (rating `g`) and loads the chosen GIF into the same pipeline.
+- **Sound library**: inside *Prepare a sound*, the **Sound library** panel searches Freesound
+  (CC0 by default, durations 0.1–20 s), previews sounds, and loads the chosen preview into
+  the WAV conversion pipeline.
 - **Sync status badge**: compares the selected profile with the doorbell's live state
   (**Synced** / **Not synced**). Status/Toggle check is IPC-only; in legacy mode the status is
   unavailable.

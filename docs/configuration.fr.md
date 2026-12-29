@@ -136,7 +136,9 @@ L’interface propose :
 - **⚙ Réglages** : réglages MQTT essentiels, adresse/SSH du carillon, code de récupération
   (enregistré dans `/config/secrets.env`), méthode d’application, et la **clé API Giphy**
   optionnelle utilisée par la banque GIF de *Préparer une image* (`GIPHY_API_KEY` ou stockée
-  dans `secrets.env`). Redémarrage du conteneur requis pour appliquer MQTT/réseau.
+  dans `secrets.env`), et la clé API / client ID Freesound utilisés par la banque de sons
+  de *Préparer un son* (`FREESOUND_API_KEY` / `FREESOUND_CLIENT_ID` ou stockés dans
+  `secrets.env`). Redémarrage du conteneur requis pour appliquer MQTT/réseau.
 - **5 langues** : français, anglais, allemand, néerlandais, japonais (sélecteur de drapeaux en
   haut à droite, mémorisé dans le navigateur).
 
