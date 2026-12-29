@@ -13,7 +13,7 @@ All other entities from older versions (status, last error, validation, test,
 download, sync, SFX, custom directory…) are no longer published, and their retained
 discovery topics are cleared automatically on connect so Home Assistant removes them.
 
-Device name: `UniFi Doorbell MQTT Service` (or `UniFi Doorbell MQTT Service (<instance>)`).
+Device name: `Unifi G4 Doorbell manager` (or `Unifi G4 Doorbell manager (<instance>)`).
 
 # Profil (select)
 

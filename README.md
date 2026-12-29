@@ -1,11 +1,11 @@
-# Doorbell MQTT UniFi
+# Unifi G4 Doorbell manager
 
 ![CI](https://github.com/ChrisHansenTech/doorbell-mqtt-unifi/actions/workflows/ci.yml/badge.svg?branch=main)
 ![Release](https://github.com/ChrisHansenTech/doorbell-mqtt-unifi/actions/workflows/release.yml/badge.svg)
 ![Version](https://img.shields.io/github/v/release/ChrisHansenTech/doorbell-mqtt-unifi)
 ![License](https://img.shields.io/github/license/ChrisHansenTech/doorbell-mqtt-unifi)
 
-**Doorbell MQTT UniFi** is a lightweight, Rust-based service that bridges
+**Unifi G4 Doorbell manager** is a lightweight, Rust-based service that bridges
 **UniFi Protect G4 Doorbell Pro** devices with **MQTT** and **Home Assistant**.
 
 It enables fast, local-only control of custom animations, sounds, and profile assets — without cloud dependencies or manual SSH scripting.

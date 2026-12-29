@@ -1,6 +1,6 @@
 # Getting Started
 
-This guide walks through deploying Doorbell MQTT UniFi using Docker.
+This guide walks through deploying Unifi G4 Doorbell manager using Docker.
 
 ## Requirements
 

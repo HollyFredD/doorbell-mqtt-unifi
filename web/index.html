@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070b12">
-<title>Mon Carillon</title>
+<title>Unifi G4 Doorbell manager</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23070b12'/%3E%3Cpath d='M6.5 9a5.5 5.5 0 0 1 11 0c0 6.4 2.7 8.2 2.7 8.2H3.8S6.5 15.4 6.5 9Z' fill='%2334e0c4'/%3E%3Ccircle cx='12' cy='19.5' r='1.8' fill='%2334e0c4'/%3E%3C/svg%3E">
 <style>
   :root{
@@ -51,6 +51,15 @@
   }
   .brand h1{font-size:1.15rem;font-weight:750;letter-spacing:-.01em;line-height:1.2}
   .brand p{font-size:.74rem;color:var(--text-faint);font-weight:500}
+  .lang-select{
+    margin-left:auto;background:#0a1220;border:1px solid var(--line-strong);border-radius:12px;
+    padding:.5rem .65rem;color:var(--text);font-size:.84rem;font-weight:650;cursor:pointer;
+  }
+  .lang-select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(52,224,196,.14)}
+  @media(max-width:520px){
+    .brand h1{font-size:1rem}
+    .lang-select{font-size:.78rem;padding:.42rem .5rem}
+  }
 
   /* Profile bar */
   .profile-bar{
@@ -239,9 +248,16 @@
   <header>
     <div class="brand-mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></div>
     <div class="brand">
-      <h1>Mon Carillon</h1>
-      <p>Image et sonnerie du doorbell</p>
+      <h1 id="app-name">Unifi G4 Doorbell manager</h1>
+      <p id="app-subtitle">Image et sonnerie du doorbell</p>
     </div>
+    <select class="lang-select" id="lang-select" aria-label="Langue">
+      <option value="fr">🇫🇷 Français</option>
+      <option value="en">🇬🇧 English</option>
+      <option value="de">🇩🇪 Deutsch</option>
+      <option value="nl">🇳🇱 Nederlands</option>
+      <option value="ja">🇯🇵 日本語</option>
+    </select>
   </header>
 
   <section class="profile-bar">
@@ -288,11 +304,11 @@
   <div class="actions-inner">
     <button class="btn" id="btn-save">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>
-      <span>Enregistrer</span>
+      <span id="save-label">Enregistrer</span>
     </button>
     <button class="btn btn-primary" id="btn-sync">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
-      <span>Synchroniser avec le carillon</span>
+      <span id="sync-label">Synchroniser avec le carillon</span>
     </button>
   </div>
 </div>
@@ -302,6 +318,254 @@
 
 <script>
 "use strict";
+
+/* ---------- i18n (fr, en, de, nl, ja) ---------- */
+const SUPPORTED_LANGS = ["fr","en","de","nl","ja"];
+const LANG_INDEX = {fr:0, en:1, de:2, nl:3, ja:4};
+const TR = {
+  "app.title": ["Unifi G4 Doorbell manager","Unifi G4 Doorbell manager","Unifi G4 Doorbell manager","Unifi G4 Doorbell manager","Unifi G4 Doorbell manager"],
+  "app.subtitle": ["Image et sonnerie du doorbell","Doorbell image & ringtone","Türklingel-Bild & Klingelton","Deurbelafbeelding & beltoon","ドアベルの画像とチャイム"],
+  "lang.label": ["Langue","Language","Sprache","Taal","言語"],
+  "footer.github": ["Code source sur GitHub","Source code on GitHub","Quellcode auf GitHub","Broncode op GitHub","GitHubでソースコードを見る"],
+  "common.cancel": ["Annuler","Cancel","Abbrechen","Annuleren","キャンセル"],
+  "common.create": ["Créer","Create","Erstellen","Aanmaken","作成"],
+  "common.save": ["Enregistrer","Save","Speichern","Opslaan","保存"],
+  "common.delete": ["Supprimer","Delete","Löschen","Verwijderen","削除"],
+  "common.remove": ["Retirer","Remove","Entfernen","Verwijderen","削除"],
+  "common.close": ["Fermer","Close","Schließen","Sluiten","閉じる"],
+  "common.rename": ["Renommer","Rename","Umbenennen","Hernoemen","名前を変更"],
+  "common.image": ["image","image","Bild","afbeelding","画像"],
+  "common.images": ["images","images","Bilder","afbeeldingen","画像"],
+  "common.frame": ["frame","frame","Frame","frame","フレーム"],
+  "common.frames": ["frames","frames","Frames","frames","フレーム"],
+  "common.file": ["fichier","file","Datei","bestand","ファイル"],
+  "common.files": ["fichiers","files","Dateien","bestanden","ファイル"],
+  "common.volume": ["Volume","Volume","Lautstärke","Volume","音量"],
+  "header.profileAria": ["Profil","Profile","Profil","Profiel","プロフィール"],
+  "btn.new": ["Nouveau profil","New profile","Neues Profil","Nieuw profiel","新しいプロフィール"],
+  "btn.readDoorbell": ["Lire les infos du carillon (nouveau profil)","Read doorbell settings (new profile)","Doorbell-Einstellungen lesen (neues Profil)","Deurbelgegevens lezen (nieuw profiel)","ドアベル設定を読み込む（新規プロフィール）"],
+  "btn.readDoorbellShort": ["Lire les infos du carillon","Read doorbell settings","Doorbell-Einstellungen lesen","Deurbelgegevens lezen","ドアベル設定を読み込む"],
+  "btn.rename": ["Renommer le profil","Rename profile","Profil umbenennen","Profiel hernoemen","プロフィール名を変更"],
+  "btn.package": ["Importer / exporter un profil","Import / export profile","Profil importieren / exportieren","Profiel importeren / exporteren","プロフィールのインポート/エクスポート"],
+  "btn.delete": ["Supprimer le profil","Delete profile","Profil löschen","Profiel verwijderen","プロフィールを削除"],
+  "btn.settings": ["Réglages","Settings","Einstellungen","Instellingen","設定"],
+  "actions.save": ["Enregistrer","Save","Speichern","Opslaan","保存"],
+  "actions.sync": ["Synchroniser avec le carillon","Sync with doorbell","Mit der Türklingel synchronisieren","Synchroniseren met deurbel","ドアベルと同期"],
+  "actions.saving": ["Enregistrement…","Saving…","Speichern…","Opslaan…","保存中…"],
+  "actions.syncing": ["Synchronisation…","Syncing…","Synchronisieren…","Synchroniseren…","同期中…"],
+  "status.noProfile": ["Aucun profil","No profile","Kein Profil","Geen profiel","プロフィールなし"],
+  "status.unavailable": ["Statut indisponible","Status unavailable","Status nicht verfügbar","Status niet beschikbaar","状態を取得できません"],
+  "status.notSynced": ["Non synchronisé","Not synced","Nicht synchronisiert","Niet gesynchroniseerd","未同期"],
+  "status.checking": ["Vérification…","Checking…","Wird geprüft…","Controleren…","確認中…"],
+  "status.synced": ["Synchronisé","Synced","Synchronisiert","Gesynchroniseerd","同期済み"],
+  "status.unknown": ["Statut inconnu","Unknown status","Unbekannter Status","Onbekende status","状態不明"],
+  "status.legacyNote": ["La méthode « héritage » ne permet pas de comparer le carillon.","The “legacy” method cannot compare the doorbell.","Mit der Methode „Erbe“ kann die Türklingel nicht verglichen werden.","Met de ‘erfgoed’-methode kan de deurbel niet worden vergeleken.","「レガシー」方式ではドアベルと比較できません。"],
+  "status.legacyUnavailable": ["Indisponible avec la méthode héritage","Unavailable with legacy method","Mit der Erbe-Methode nicht verfügbar","Niet beschikbaar met erfgoedmethode","レガシー方式では利用不可"],
+  "status.syncedNote": ["Le profil correspond à ce qui est sur le carillon.","This profile matches what is on the doorbell.","Das Profil entspricht dem Stand der Türklingel.","Het profiel komt overeen met de deurbel.","プロフィールはドアベルの内容と一致しています。"],
+  "status.notSyncedDirty": ["Modifications locales non envoyées.","Local changes not sent yet.","Lokale Änderungen wurden noch nicht gesendet.","Lokale wijzigingen zijn nog niet verzonden.","ローカルの変更はまだ送信されていません。"],
+  "status.notSyncedDifferent": ["Le carillon affiche autre chose.","The doorbell shows something else.","Die Türklingel zeigt etwas anderes an.","De deurbel toont iets anders.","ドアベルには別の内容が表示されています。"],
+  "empty.title": ["Aucun profil","No profile","Kein Profil","Geen profiel","プロフィールなし"],
+  "empty.desc": ["Créez un profil pour choisir une image et une sonnerie.","Create a profile to choose an image and a ringtone.","Erstellen Sie ein Profil, um Bild und Klingelton zu wählen.","Maak een profiel om een afbeelding en beltoon te kiezen.","プロフィールを作成して画像と着信音を選びましょう。"],
+  "empty.new": ["Nouveau profil","New profile","Neues Profil","Nieuw profiel","新しいプロフィール"],
+  "image.title": ["Image de l’écran","Screen image","Bildschirmbild","Schermafbeelding","画面の画像"],
+  "image.subtitle": ["Animation affichée sur le carillon","Animation shown on the doorbell","Auf der Türklingel angezeigte Animation","Animatie op de deurbel","ドアベルに表示されるアニメーション"],
+  "image.none": ["Aucune image sur l'écran","No image on the screen","Kein Bild auf dem Bildschirm","Geen afbeelding op het scherm","画面に画像がありません"],
+  "image.change": ["Changer l'image","Change image","Bild ändern","Afbeelding wijzigen","画像を変更"],
+  "image.prepare": ["Préparer une image","Prepare an image","Bild vorbereiten","Afbeelding voorbereiden","画像を準備"],
+  "image.meta": ["{file} — {count} {unit} · {dur} s","{file} — {count} {unit} · {dur} s","{file} — {count} {unit} · {dur} s","{file} — {count} {unit} · {dur} s","{file} — {count} {unit} · {dur} 秒"],
+  "image.duration": ["Durée d’affichage","Display time","Anzeigedauer","Weergaveduur","表示時間"],
+  "image.durationHint": ["Durée totale de l’animation ({detail}). Le nombre d’images est détecté automatiquement.","Total animation duration ({detail}). Frame count is detected automatically.","Gesamtdauer der Animation ({detail}). Die Bildanzahl wird automatisch erkannt.","Totale animatieduur ({detail}). Het aantal frames wordt automatisch gedetecteerd.","アニメーションの合計時間（{detail}）。フレーム数は自動検出されます。"],
+  "image.detailImages": ["{n} images","{n} images","{n} Bilder","{n} afbeeldingen","{n} 画像"],
+  "image.detailFps": ["{fps} image/s","{fps} img/s","{fps} Bilder/s","{fps} afb./s","{fps} 画像/秒"],
+  "sound.title": ["Sonnerie","Ringtone","Klingelton","Beltoon","着信音"],
+  "sound.subtitle": ["Son joué quand on sonne au carillon","Sound played when the doorbell rings","Ton beim Klingeln der Türklingel","Geluid bij aanbellen op de deurbel","ドアベルが鳴る時の音"],
+  "sound.none": ["Aucune sonnerie","No ringtone","Kein Klingelton","Geen beltoon","着信音なし"],
+  "sound.listen": ["Écouter","Listen","Anhören","Beluisteren","試聴"],
+  "sound.stop": ["Arrêter","Stop","Stopp","Stoppen","停止"],
+  "sound.change": ["Changer la sonnerie","Change ringtone","Klingelton ändern","Beltoon wijzigen","着信音を変更"],
+  "sound.hint": ["Fichier OGG ou WAV (moins de 1 Mo).","OGG or WAV file (under 1 MB).","OGG- oder WAV-Datei (unter 1 MB).","OGG- of WAV-bestand (minder dan 1 MB).","OGG または WAV ファイル（1 MB未満）。"],
+  "err.2001": ["Impossible de joindre le broker MQTT","Cannot reach the MQTT broker","MQTT-Broker nicht erreichbar","Kan MQTT-broker niet bereiken","MQTTブローカーに接続できません"],
+  "err.3001": ["Impossible de se connecter à la sonnette (SSH)","Cannot connect to the doorbell (SSH)","Verbindung zur Türklingel fehlgeschlagen (SSH)","Kan geen verbinding maken met de deurbel (SSH)","ドアベルに接続できません（SSH）"],
+  "err.3002": ["Authentification SSH refusée","SSH authentication rejected","SSH-Authentifizierung abgelehnt","SSH-authenticatie geweigerd","SSH認証が拒否されました"],
+  "err.3100": ["Commande échouée sur la sonnette","Command failed on the doorbell","Befehl auf der Türklingel fehlgeschlagen","Opdracht op de deurbel mislukt","ドアベルでのコマンドが失敗しました"],
+  "err.3101": ["La sonnette ne répond plus (délai dépassé)","The doorbell is not responding (timeout)","Die Türklingel antwortet nicht mehr (Zeitüberschreitung)","De deurbel reageert niet meer (time-out)","ドアベルからの応答がありません（タイムアウト）"],
+  "err.3200": ["Échec du transfert de fichier","File transfer failed","Dateiübertragung fehlgeschlagen","Bestandsoverdracht mislukt","ファイル転送に失敗しました"],
+  "err.4001": ["Profil introuvable","Profile not found","Profil nicht gefunden","Profiel niet gevonden","プロフィールが見つかりません"],
+  "err.4002": ["Profil invalide","Invalid profile","Ungültiges Profil","Ongeldig profiel","無効なプロフィールです"],
+  "err.4003": ["Échec du téléchargement depuis la sonnette","Download from doorbell failed","Herunterladen von der Türklingel fehlgeschlagen","Downloaden van de deurbel mislukt","ドアベルからのダウンロードに失敗しました"],
+  "err.4004": ["Synchronisation indisponible (méthode héritage)","Sync unavailable (legacy method)","Synchronisierung nicht verfügbar (Erbe-Methode)","Synchronisatie niet beschikbaar (erfgoedmethode)","同期は利用できません（レガシー方式）"],
+  "err.4100": ["Échec du chargement du profil","Failed to load the profile","Profil konnte nicht geladen werden","Profiel laden mislukt","プロフィールの読み込みに失敗しました"],
+  "err.4103": ["Échec du transfert du fichier","Failed to transfer the file","Dateiübertragung fehlgeschlagen","Bestandsoverdracht mislukt","ファイル転送に失敗しました"],
+  "err.4200": ["Échec de l’application du profil","Failed to apply the profile","Profil konnte nicht angewendet werden","Profiel toepassen mislukt","プロフィールの適用に失敗しました"],
+  "err.4205": ["Permission refusée en appliquant le profil","Permission denied while applying the profile","Berechtigung beim Anwenden des Profils verweigert","Toegang geweigerd bij toepassen van profiel","プロフィール適用時に権限がありません"],
+  "err.4301": ["Stockage de la sonnette plein","Doorbell storage full","Speicher der Türklingel voll","Opslag van de deurbel vol","ドアベルのストレージがいっぱいです"],
+  "err.4400": ["Échec de l’effet sonore","Sound effect failed","Soundeffekt fehlgeschlagen","Geluidseffect mislukt","効果音に失敗しました"],
+  "err.4401": ["Effet sonore introuvable","Sound effect not found","Soundeffekt nicht gefunden","Geluidseffect niet gevonden","効果音が見つかりません"],
+  "err.4404": ["Échec de la lecture du son","Failed to play sound","Ton konnte nicht abgespielt werden","Geluid afspelen mislukt","音の再生に失敗しました"],
+  "err.5007": ["Réponse illisible de la sonnette","Unreadable response from the doorbell","Unlesbare Antwort der Türklingel","Onleesbaar antwoord van de deurbel","ドアベルからの応答を読み取れません"],
+  "err.unknown": ["Erreur inconnue","Unknown error","Unbekannter Fehler","Onbekende fout","不明なエラー"],
+  "toast.audioUnavailable": ["Aperçu audio indisponible","Audio preview unavailable","Audio-Vorschau nicht verfügbar","Audiovoorbeeld niet beschikbaar","音声プレビューを利用できません"],
+  "toast.profileSaved": ["Profil enregistré","Profile saved","Profil gespeichert","Profiel opgeslagen","プロフィールを保存しました"],
+  "toast.doorbellSynced": ["Carillon synchronisé","Doorbell synced","Türklingel synchronisiert","Deurbel gesynchroniseerd","ドアベルと同期しました"],
+  "toast.imageTooBig": ["Image trop volumineuse (max 1 Mo)","Image too large (max 1 MB)","Bild zu groß (max. 1 MB)","Afbeelding te groot (max. 1 MB)","画像が大きすぎます（最大1 MB）"],
+  "toast.imageBadDims": ["Dimensions incompatibles ({w}×{h}). Utilisez « Préparer une image ».","Incompatible dimensions ({w}×{h}). Use “Prepare an image”.","Inkompatible Abmessungen ({w}×{h}). Verwenden Sie „Bild vorbereiten“.","Onverenigbare afmetingen ({w}×{h}). Gebruik ‘Afbeelding voorbereiden’.","サイズが不適合です（{w}×{h}）。「画像を準備」を使用してください。"],
+  "toast.imageImported": ["Image importée","Image imported","Bild importiert","Afbeelding geïmporteerd","画像をインポートしました"],
+  "toast.imageRemoved": ["Image retirée","Image removed","Bild entfernt","Afbeelding verwijderd","画像を削除しました"],
+  "toast.soundRemoved": ["Sonnerie retirée","Ringtone removed","Klingelton entfernt","Beltoon verwijderd","着信音を削除しました"],
+  "toast.soundTooBig": ["Son trop volumineux (max 1 Mo)","Sound too large (max 1 MB)","Ton zu groß (max. 1 MB)","Geluid te groot (max. 1 MB)","音声が大きすぎます（最大1 MB）"],
+  "toast.soundImported": ["Sonnerie importée","Ringtone imported","Klingelton importiert","Beltoon geïmporteerd","着信音をインポートしました"],
+  "toast.imageUnreadable": ["Fichier image illisible","Unreadable image file","Bilddatei unlesbar","Afbeeldingsbestand onleesbaar","画像ファイルを読み込めません"],
+  "dialog.new.title": ["Nouveau profil","New profile","Neues Profil","Nieuw profiel","新しいプロフィール"],
+  "dialog.profileName": ["Nom du profil","Profile name","Profilname","Profielnaam","プロフィール名"],
+  "dialog.profilePlaceholder": ["Ex. Noël, Halloween, Défaut…","E.g. Christmas, Halloween, Default…","Z. B. Weihnachten, Halloween, Standard…","Bijv. Kerst, Halloween, Standaard…","例：クリスマス、ハロウィン、デフォルト…"],
+  "dialog.folderHint": ["Les fichiers seront rangés dans un dossier au même nom.","Files will be stored in a folder with the same name.","Die Dateien werden in einem Ordner mit demselben Namen gespeichert.","Bestanden worden opgeslagen in een map met dezelfde naam.","ファイルは同じ名前のフォルダに保存されます。"],
+  "toast.nameRequired": ["Indiquez un nom de profil","Enter a profile name","Geben Sie einen Profilnamen ein","Voer een profielnaam in","プロフィール名を入力してください"],
+  "toast.profileCreated": ["Profil « {name} » créé","Profile “{name}” created","Profil „{name}“ erstellt","Profiel ‘{name}’ aangemaakt","プロフィール「{name}」を作成しました"],
+  "toast.readUnavailable": ["Lecture du carillon indisponible avec la méthode héritage","Reading the doorbell is unavailable with the legacy method","Lesen der Türklingel ist mit der Erbe-Methode nicht verfügbar","Deurbel lezen is niet beschikbaar met de erfgoedmethode","レガシー方式ではドアベルの読み込みは利用できません"],
+  "dialog.read.title": ["Lire les infos du carillon","Read doorbell settings","Doorbell-Einstellungen lesen","Deurbelgegevens lezen","ドアベル設定を読み込む"],
+  "dialog.read.note": ["L’image et la sonnerie actuellement configurées sur le carillon seront récupérées dans un <strong>nouveau profil</strong>.","The image and ringtone currently configured on the doorbell will be retrieved into a <strong>new profile</strong>.","Das aktuell auf der Türklingel konfigurierte Bild und der Klingelton werden in ein <strong>neues Profil</strong> übernommen.","De afbeelding en beltoon die nu op de deurbel zijn ingesteld, worden opgehaald in een <strong>nieuw profiel</strong>.","ドアベルに現在設定されている画像と着信音を<strong>新しいプロフィール</strong>に取得します。"],
+  "dialog.newProfileName": ["Nom du nouveau profil","New profile name","Name des neuen Profils","Naam van het nieuwe profiel","新しいプロフィール名"],
+  "dialog.read.placeholder": ["Ex. Copie du carillon","E.g. Doorbell copy","Z. B. Kopie der Türklingel","Bijv. Kopie deurbel","例：ドアベルのコピー"],
+  "dialog.read.button": ["Lire depuis le carillon","Read from doorbell","Von der Türklingel lesen","Lezen van de deurbel","ドアベルから読み込む"],
+  "actions.reading": ["Lecture…","Reading…","Lesen…","Lezen…","読み込み中…"],
+  "toast.profileFromDoorbell": ["Profil « {name} » créé depuis le carillon","Profile “{name}” created from the doorbell","Profil „{name}“ von der Türklingel erstellt","Profiel ‘{name}’ aangemaakt vanaf de deurbel","ドアベルからプロフィール「{name}」を作成しました"],
+  "dialog.rename.title": ["Renommer le profil","Rename profile","Profil umbenennen","Profiel hernoemen","プロフィール名を変更"],
+  "dialog.rename.label": ["Nouveau nom","New name","Neuer Name","Nieuwe naam","新しい名前"],
+  "dialog.rename.hint": ["Le dossier du profil et son nom dans l’interface seront renommés.","The profile folder and its name in the interface will be renamed.","Der Profilordner und sein Name in der Oberfläche werden umbenannt.","De profielmap en de naam in de interface worden hernoemd.","プロフィールフォルダと画面での名前が変更されます。"],
+  "actions.renaming": ["Renommage…","Renaming…","Umbenennen…","Hernoemen…","名前を変更中…"],
+  "toast.profileRenamed": ["Profil renommé en « {name} »","Profile renamed to “{name}”","Profil in „{name}“ umbenannt","Profiel hernoemd naar ‘{name}’","プロフィール名を「{name}」に変更しました"],
+  "dialog.pkg.title": ["Importer / exporter un profil","Import / export profile","Profil importieren / exportieren","Profiel importeren / exporteren","プロフィールのインポート/エクスポート"],
+  "dialog.pkg.exportTitle": ["Exporter le profil actuel","Export current profile","Aktuelles Profil exportieren","Huidig profiel exporteren","現在のプロフィールをエクスポート"],
+  "dialog.pkg.exportDescWith": ["Crée un fichier <code>.carillon</code> avec l’image, la sonnerie et les réglages du profil « <strong>{name}</strong> ».","Creates a <code>.carillon</code> file with the image, ringtone and settings of profile “<strong>{name}</strong>”.","Erstellt eine <code>.carillon</code>-Datei mit Bild, Klingelton und Einstellungen des Profils „<strong>{name}</strong>“.","Maakt een <code>.carillon</code>-bestand met de afbeelding, beltoon en instellingen van profiel ‘<strong>{name}</strong>’.","画像・着信音・設定を含む<code>.carillon</code>ファイルを作成します（プロフィール「<strong>{name}</strong>」）。"],
+  "dialog.pkg.exportDescNo": ["Crée un fichier <code>.carillon</code> avec l’image, la sonnerie et les réglages.","Creates a <code>.carillon</code> file with the image, ringtone and settings.","Erstellt eine <code>.carillon</code>-Datei mit Bild, Klingelton und Einstellungen.","Maakt een <code>.carillon</code>-bestand met de afbeelding, beltoon en instellingen.","画像・着信音・設定を含む<code>.carillon</code>ファイルを作成します。"],
+  "dialog.pkg.download": ["Télécharger le fichier .carillon","Download .carillon file","Datei .carillon herunterladen",".carillon-bestand downloaden",".carillonファイルをダウンロード"],
+  "actions.exporting": ["Export…","Exporting…","Exportieren…","Exporteren…","エクスポート中…"],
+  "toast.profileExported": ["Profil exporté","Profile exported","Profil exportiert","Profiel geëxporteerd","プロフィールをエクスポートしました"],
+  "dialog.pkg.importTitle": ["Importer un profil","Import a profile","Profil importieren","Profiel importeren","プロフィールをインポート"],
+  "dialog.pkg.fileLabel": ["Fichier <code>.carillon</code>","<code>.carillon</code> file","<code>.carillon</code>-Datei","<code>.carillon</code>-bestand","<code>.carillon</code> ファイル"],
+  "dialog.pkg.pick": ["Choisir un fichier","Choose a file","Datei wählen","Bestand kiezen","ファイルを選択"],
+  "dialog.pkg.noFile": ["Aucun fichier sélectionné","No file selected","Keine Datei ausgewählt","Geen bestand geselecteerd","ファイルが選択されていません"],
+  "dialog.pkg.fileInfo": ["{name} — {count} {unit}","{name} — {count} {unit}","{name} — {count} {unit}","{name} — {count} {unit}","{name} — {count} {unit}"],
+  "dialog.pkg.importButton": ["Importer le profil","Import profile","Profil importieren","Profiel importeren","プロフィールをインポート"],
+  "actions.importing": ["Import…","Importing…","Importieren…","Importeren…","インポート中…"],
+  "toast.profileInvalidFile": ["Fichier de profil invalide","Invalid profile file","Ungültige Profildatei","Ongeldig profielbestand","無効なプロフィールファイルです"],
+  "toast.profileImported": ["Profil « {name} » importé","Profile “{name}” imported","Profil „{name}“ importiert","Profiel ‘{name}’ geïmporteerd","プロフィール「{name}」をインポートしました"],
+  "dialog.del.title": ["Supprimer « {name} »","Delete “{name}”","„{name}“ löschen","‘{name}’ verwijderen","「{name}」を削除"],
+  "dialog.del.note": ["Le profil et ses fichiers (image, sonnerie) seront supprimés définitivement. Le carillon n’est pas modifié.","The profile and its files (image, ringtone) will be permanently deleted. The doorbell is not modified.","Das Profil und seine Dateien (Bild, Klingelton) werden endgültig gelöscht. Die Türklingel wird nicht verändert.","Het profiel en de bestanden (afbeelding, beltoon) worden definitief verwijderd. De deurbel wordt niet gewijzigd.","プロフィールとそのファイル（画像・着信音）は完全に削除されます。ドアベルは変更されません。"],
+  "toast.lastProfile": ["Impossible de supprimer le dernier profil","Cannot delete the last profile","Das letzte Profil kann nicht gelöscht werden","Het laatste profiel kan niet worden verwijderd","最後のプロフィールは削除できません"],
+  "toast.profileDeleted": ["Profil supprimé","Profile deleted","Profil gelöscht","Profiel verwijderd","プロフィールを削除しました"],
+  "dialog.settings.title": ["Réglages","Settings","Einstellungen","Instellingen","設定"],
+  "settings.mqtt": ["Broker MQTT","MQTT broker","MQTT-Broker","MQTT-broker","MQTTブローカー"],
+  "settings.host": ["Hôte","Host","Host","Host","ホスト"],
+  "settings.port": ["Port","Port","Port","Port","ポート"],
+  "settings.username": ["Utilisateur","Username","Benutzername","Gebruikersnaam","ユーザー名"],
+  "settings.password": ["Mot de passe","Password","Passwort","Wachtwoord","パスワード"],
+  "settings.doorbell": ["Sonnette","Doorbell","Türklingel","Deurbel","ドアベル"],
+  "settings.address": ["Adresse du carillon","Doorbell address","Adresse der Türklingel","Deurbeladres","ドアベルのアドレス"],
+  "settings.sshPort": ["Port SSH","SSH port","SSH-Port","SSH-poort","SSHポート"],
+  "settings.sshUser": ["Utilisateur SSH","SSH username","SSH-Benutzername","SSH-gebruikersnaam","SSHユーザー名"],
+  "settings.recovery": ["Code de récupération","Recovery code","Wiederherstellungscode","Herstelcode","リカバリーコード"],
+  "settings.recoveryPlaceholder": ["Laisser vide pour conserver","Leave empty to keep","Leer lassen, um beizubehalten","Leeg laten om te behouden","空欄のままにすると保持"],
+  "settings.recoveryHint": ["UniFi Protect › Settings › System","UniFi Protect › Settings › System","UniFi Protect › Settings › System","UniFi Protect › Settings › System","UniFi Protect › Settings › System"],
+  "settings.applyMethod": ["Méthode d’application","Apply method","Anwendungsmethode","Toepassingsmethode","適用方法"],
+  "settings.ipc": ["IPC (rapide, recommandé)","IPC (fast, recommended)","IPC (schnell, empfohlen)","IPC (snel, aanbevolen)","IPC（高速・推奨）"],
+  "settings.legacy": ["Héritage (lent)","Legacy (slow)","Erbe (langsam)","Erfgoed (traag)","レガシー（低速）"],
+  "settings.note": ["Les modifications sont enregistrées dans la configuration mais ne s’appliquent qu’après <strong>redémarrage du conteneur</strong>. Les variables d’environnement définies dans Docker restent prioritaires.","Changes are saved to the configuration but only take effect after a <strong>container restart</strong>. Docker environment variables still take precedence.","Änderungen werden in der Konfiguration gespeichert, wirken aber erst nach einem <strong>Container-Neustart</strong>. In Docker gesetzte Umgebungsvariablen bleiben vorrangig.","Wijzigingen worden in de configuratie opgeslagen maar worden pas actief na een <strong>containerherstart</strong>. Omgevingsvariabelen ingesteld in Docker blijven voorrang hebben.","変更は設定に保存されますが、<strong>コンテナの再起動後</strong>に有効になります。Dockerの環境変数が優先されます。"],
+  "toast.settingsSaved": ["Réglages enregistrés — redémarrez le conteneur pour les appliquer","Settings saved — restart the container to apply them","Einstellungen gespeichert — Container neu starten, um sie anzuwenden","Instellingen opgeslagen — herstart de container om ze toe te passen","設定を保存しました。適用するにはコンテナを再起動してください"],
+  "dialog.tool.title": ["Préparer une image","Prepare an image","Bild vorbereiten","Afbeelding voorbereiden","画像を準備"],
+  "tool.c.single": ["PNG · 1 seule image","PNG · single image","PNG · einzelnes Bild","PNG · enkele afbeelding","PNG・単一画像"],
+  "tool.c.frame": ["240 × 240 px / frame","240 × 240 px / frame","240 × 240 px / Frame","240 × 240 px / frame","240 × 240 px / フレーム"],
+  "tool.c.size": ["≤ 1 Mo (1 048 576 o)","≤ 1 MB (1,048,576 bytes)","≤ 1 MB (1.048.576 Bytes)","≤ 1 MB (1.048.576 bytes)","≤ 1 MB（1,048,576 バイト）"],
+  "tool.c.frames": ["≤ {n} frames","≤ {n} frames","≤ {n} Bilder","≤ {n} frames","最大 {n} フレーム"],
+  "tool.sourceLabel": ["Image ou vidéo source","Source image or video","Quellbild oder -video","Bronafbeelding of -video","元の画像または動画"],
+  "tool.pick": ["Choisir une image ou une vidéo","Choose an image or video","Bild oder Video wählen","Afbeelding of video kiezen","画像または動画を選択"],
+  "tool.sourceHint": ["PNG, JPG, WebP, GIF (image fixe) ou MP4/WebM (extraction des frames). Plusieurs images = une frame par image.","PNG, JPG, WebP, GIF (still image) or MP4/WebM (frame extraction). Multiple images = one frame per image.","PNG, JPG, WebP, GIF (Standbild) oder MP4/WebM (Frame-Extraktion). Mehrere Bilder = ein Frame pro Bild.","PNG, JPG, WebP, GIF (stilstaand) of MP4/WebM (frameextractie). Meerdere afbeeldingen = één frame per afbeelding.","PNG・JPG・WebP・GIF（静止画）または MP4/WebM（フレーム抽出）。複数画像＝1画像につき1フレーム。"],
+  "tool.fitLabel": ["Cadrage 240 × 240","Framing 240 × 240","Zuschnitt 240 × 240","Kadrering 240 × 240","240 × 240 の配置"],
+  "tool.fitContain": ["Adapter (image entière, marges)","Fit (whole image, margins)","Einpassen (ganzes Bild, Ränder)","Passend maken (hele afbeelding, marges)","フィット（画像全体・余白あり）"],
+  "tool.fitCover": ["Remplir (recadre les bords)","Fill (crop edges)","Füllen (Ränder abschneiden)","Vullen (randen bijsnijden)","塗りつぶし（端を切り抜き）"],
+  "tool.split": ["Découper l’image en bande horizontale (plusieurs frames côte à côte)","Split the image into a horizontal strip (multiple frames side by side)","Bild in einen horizontalen Streifen teilen (mehrere Frames nebeneinander)","Afbeelding splitsen in horizontale strook (meerdere frames naast elkaar)","画像を横一列の帯に分割（複数フレームを並べる）"],
+  "tool.framesLabel": ["Nombre de frames","Number of frames","Anzahl der Frames","Aantal frames","フレーム数"],
+  "tool.framesExtract": ["Nombre de frames à extraire","Number of frames to extract","Anzahl der zu extrahierenden Frames","Aantal te extraheren frames","抽出するフレーム数"],
+  "tool.bg": ["Couleur des marges","Margin color","Randfarbe","Margekleur","余白の色"],
+  "tool.duration": ["Durée d’affichage totale","Total display time","Gesamte Anzeigedauer","Totale weergaveduur","合計表示時間"],
+  "tool.summaryPlaceholder": ["Choisissez une image ou une vidéo pour voir l’aperçu","Choose an image or video to see the preview","Wählen Sie ein Bild oder Video für die Vorschau","Kies een afbeelding of video voor het voorbeeld","画像または動画を選択するとプレビューが表示されます"],
+  "tool.note": ["L’outil adapte automatiquement l’image au carillon : redimensionnement en 240 × 240 px par frame, recadrage/marges et réduction automatique du nombre de frames pour rester sous 1 Mo. Le résultat est envoyé dans le profil « {name} ».","The tool automatically adapts the image to the doorbell: resizing to 240 × 240 px per frame, cropping/margins and automatic frame reduction to stay under 1 MB. The result is sent to profile “{name}”.","Das Werkzeug passt das Bild automatisch an die Türklingel an: Skalierung auf 240 × 240 px pro Frame, Zuschnitt/Ränder und automatische Frame-Reduktion unter 1 MB. Das Ergebnis wird in das Profil „{name}“ gesendet.","De tool past de afbeelding automatisch aan de deurbel aan: schalen naar 240 × 240 px per frame, uitsnijden/marges en automatische framereductie onder 1 MB. Het resultaat wordt naar profiel ‘{name}’ gestuurd.","このツールは画像をドアベルに自動適合します：1フレーム240 × 240 pxにリサイズ、切り抜き/余白、1 MB以下になるようフレーム数を自動削減。結果はプロフィール「{name}」に送信されます。"],
+  "tool.use": ["Utiliser cette image","Use this image","Dieses Bild verwenden","Deze afbeelding gebruiken","この画像を使用"],
+  "tool.videoError": ["Impossible de lire cette vidéo","Cannot read this video","Dieses Video kann nicht gelesen werden","Kan deze video niet lezen","この動画を読み込めません"],
+  "tool.videoUnreadable": ["Vidéo illisible","Unreadable video","Video unlesbar","Video onleesbaar","動画を読み込めません"],
+  "tool.loading": ["Chargement…","Loading…","Laden…","Laden…","読み込み中…"],
+  "tool.fileInfoVideo": ["{name} — {w}×{h} px · {dur} s","{name} — {w}×{h} px · {dur} s","{name} — {w}×{h} px · {dur} s","{name} — {w}×{h} px · {dur} s","{name} — {w}×{h} px · {dur} 秒"],
+  "tool.fileInfoImage": ["{name} — {w}×{h} px","{name} — {w}×{h} px","{name} — {w}×{h} px","{name} — {w}×{h} px","{name} — {w}×{h} px"],
+  "tool.framesHintVideo": ["Extrait N images réparties sur la vidéo (suggéré : {n} pour {fps} i/s ; réduit ensuite si > 1 Mo).","Extracts N frames evenly across the video (suggested: {n} at {fps} fps; reduced afterwards if > 1 MB).","Extrahiert N Frames gleichmäßig aus dem Video (empfohlen: {n} bei {fps} Bildern/s; danach reduziert, falls > 1 MB).","Extraheert N frames gelijkmatig over de video (voorgesteld: {n} bij {fps} fps; daarna verminderd als > 1 MB).","動画全体から N フレームを均等に抽出します（推奨：{fps} fps で {n} フレーム、1 MB超なら後で削減）。"],
+  "tool.videoOnly": ["Choisissez une seule vidéo ou plusieurs images","Choose a single video or multiple images","Wählen Sie ein einzelnes Video oder mehrere Bilder","Kies één video of meerdere afbeeldingen","動画は1本、または複数画像を選択してください"],
+  "tool.choosePrompt": ["Choisissez une image ou une vidéo","Choose an image or video","Wählen Sie ein Bild oder Video","Kies een afbeelding of video","画像または動画を選択してください"],
+  "tool.imageError": ["Impossible de lire une des images","Cannot read one of the images","Eines der Bilder kann nicht gelesen werden","Kan een van de afbeeldingen niet lezen","画像の読み込みに失敗しました"],
+  "tool.imageUnreadable": ["Image illisible","Unreadable image","Bild unlesbar","Afbeelding onleesbaar","画像を読み込めません"],
+  "tool.maxImages": ["Maximum {n} images retenues","Maximum {n} images kept","Maximal {n} Bilder ausgewählt","Maximaal {n} afbeeldingen behouden","最大 {n} 画像まで保持されます"],
+  "tool.hintMulti": ["Une frame par image sélectionnée.","One frame per selected image.","Ein Frame pro ausgewähltem Bild.","Eén frame per geselecteerde afbeelding.","選択した画像ごとに1フレーム。"],
+  "tool.hintSplit": ["L’image est découpée en {n} bande(s) horizontale(s).","The image is split into {n} horizontal strip(s).","Das Bild wird in {n} horizontale Streifen geteilt.","De afbeelding wordt in {n} horizontale strook(en) gesplitst.","画像は {n} 本の横帯に分割されます。"],
+  "tool.hintStill": ["Image fixe : une seule frame (cochez « Découper » si c’est une planche).","Still image: one frame only (tick “Split” if it is a sprite sheet).","Standbild: nur ein Frame („Teilen“ aktivieren, falls es ein Sprite-Sheet ist).","Stilstaand beeld: slechts één frame (vink ‘Splitsen’ aan bij een sprite-sheet).","静止画：1フレームのみ（スプライトシートの場合は「分割」をチェック）。"],
+  "tool.extracting": ["Extraction des frames…","Extracting frames…","Frames werden extrahiert…","Frames extraheren…","フレームを抽出中…"],
+  "tool.extractingShort": ["Extraction…","Extracting…","Extrahieren…","Extraheren…","抽出中…"],
+  "tool.analyzing": ["Analyse de la taille et adaptation à la limite 1 Mo…","Analyzing size and adapting to the 1 MB limit…","Größe wird analysiert und an das 1-MB-Limit angepasst…","Grootte analyseren en aanpassen aan de 1 MB-limiet…","サイズを分析し1 MB制限に適合中…"],
+  "tool.analyzingShort": ["Analyse…","Analyzing…","Analyse…","Analyseren…","分析中…"],
+  "tool.ready": ["Prêt…","Ready…","Bereit…","Gereed…","準備完了…"],
+  "tool.error": ["Erreur","Error","Fehler","Fout","エラー"],
+  "tool.tooBigShort": ["Hors limite 1 Mo","Over 1 MB limit","Über dem 1-MB-Limit","Boven 1 MB-limiet","1 MB制限超過"],
+  "tool.tooBigSummary": ["Image trop lourde même avec 1 frame","Image too heavy even with 1 frame","Bild auch mit nur einem Frame zu groß","Afbeelding te zwaar zelfs met 1 frame","1フレームでも画像が大きすぎます"],
+  "tool.autoAdjusted": ["Auto-ajusté : {n} {frames} sur {total} · {ko} Ko / 1024 Ko","Auto-adjusted: {n} {frames} of {total} · {ko} KB / 1024 KB","Automatisch angepasst: {n} {frames} von {total} · {ko} KB / 1024 KB","Automatisch aangepast: {n} {frames} van {total} · {ko} KB / 1024 KB","自動調整：{total} 中 {n} {frames} · {ko} KB / 1024 KB"],
+  "tool.conform": ["Conforme UniFi · {ko} Ko / 1024 Ko","UniFi compliant · {ko} KB / 1024 KB","UniFi-konform · {ko} KB / 1024 KB","UniFi-conform · {ko} KB / 1024 KB","UniFi適合 · {ko} KB / 1024 KB"],
+  "tool.summaryInfo": ["{n} {frames} · {dur} s · {fps} {perSec}","{n} {frames} · {dur} s · {fps} {perSec}","{n} {frames} · {dur} s · {fps} {perSec}","{n} {frames} · {dur} s · {fps} {perSec}","{n} {frames} · {dur} 秒 · {fps} {perSec}"],
+  "tool.perSec": ["images/s","images/s","Bilder/s","afb./s","画像/秒"],
+  "tool.perSecond": ["images/seconde","images/second","Bilder/Sekunde","afbeeldingen/seconde","画像/秒"],
+  "tool.pngError": ["Génération du PNG impossible","Could not generate PNG","PNG konnte nicht erzeugt werden","Kan PNG niet genereren","PNGを生成できません"],
+  "tool.preparing": ["Préparation…","Preparing…","Vorbereitung…","Voorbereiden…","準備中…"],
+  "tool.readyToast": ["Image prête ({n} {frames}, {ko} Ko) — pensez à synchroniser","Image ready ({n} {frames}, {ko} KB) — remember to sync","Bild bereit ({n} {frames}, {ko} KB) — bitte synchronisieren","Afbeelding gereed ({n} {frames}, {ko} KB) — vergeet niet te synchroniseren","画像の準備完了（{n} {frames}、{ko} KB）— 同期を忘れずに"],
+  "tool.tooHeavy": ["Image trop lourde (limite 1 Mo)","Image too heavy (1 MB limit)","Bild zu groß (1-MB-Limit)","Afbeelding te zwaar (1 MB-limiet)","画像が大きすぎます（1 MB制限）"],
+  "err.http": ["Erreur HTTP","HTTP error","HTTP-Fehler","HTTP-fout","HTTPエラー"],
+  "boot.connectionFailed": ["Connexion impossible","Connection failed","Verbindung fehlgeschlagen","Verbinding mislukt","接続できません"]
+};
+
+let lang = (()=>{
+  try{
+    const saved = localStorage.getItem('doorbell.lang');
+    if(saved && SUPPORTED_LANGS.includes(saved)) return saved;
+  }catch(e){}
+  const nav = (navigator.language || 'fr').slice(0,2).toLowerCase();
+  return SUPPORTED_LANGS.includes(nav) ? nav : 'fr';
+})();
+
+function t(key, vars){
+  const row = TR[key];
+  let s = row ? (row[LANG_INDEX[lang]] ?? row[0]) : key;
+  if(vars){
+    s = s.replace(/\{(\w+)\}/g, (m,k)=> (vars[k]!==undefined && vars[k]!==null) ? String(vars[k]) : m);
+  }
+  return s;
+}
+
+function applyLanguage(){
+  document.documentElement.lang = lang;
+  document.title = t('app.title');
+  const sel = $('#lang-select');
+  if(sel) sel.value = lang;
+  const el = (id)=>document.getElementById(id);
+  if(el('app-name')) el('app-name').textContent = t('app.title');
+  if(el('app-subtitle')) el('app-subtitle').textContent = t('app.subtitle');
+  if(sel) sel.title = t('lang.label');
+  if(el('profile-select')) el('profile-select').setAttribute('aria-label', t('header.profileAria'));
+  const setTitle = (id,key)=>{ const b=el(id); if(b){ b.title=t(key); b.setAttribute('aria-label', t(key)); } };
+  setTitle('btn-new','btn.new');
+  setTitle('btn-import','btn.readDoorbell');
+  setTitle('btn-rename','btn.rename');
+  setTitle('btn-package','btn.package');
+  setTitle('btn-del','btn.delete');
+  setTitle('btn-settings','btn.settings');
+  const gh = document.querySelector('.foot a'); if(gh){ gh.title=t('footer.github'); gh.setAttribute('aria-label', t('footer.github')); }
+  const saveLabel = el('save-label'); if(saveLabel) saveLabel.textContent = t('actions.save');
+  const syncLabel = el('sync-label'); if(syncLabel) syncLabel.textContent = t('actions.sync');
+  if(state) render();
+}
 
 /* ---------- helpers ---------- */
 const $ = (s)=>document.querySelector(s);
@@ -351,42 +615,25 @@ async function api(path, opts={}){
   let data = null;
   try{ data = await r.json(); }catch(e){}
   if(!r.ok){
-    const err = new Error(data?.error || ('Erreur HTTP '+r.status));
+    const err = new Error(data?.error || (t('err.http')+' '+r.status));
     err.code = data?.code;
     throw err;
   }
   return data;
 }
-const ERR_MAP = {
-  2001:'Impossible de joindre le broker MQTT',
-  3001:'Impossible de se connecter à la sonnette (SSH)',
-  3002:'Authentification SSH refusée',
-  3100:'Commande échouée sur la sonnette',
-  3101:'La sonnette ne répond plus (délai dépassé)',
-  3200:'Échec du transfert de fichier',
-  4001:'Profil introuvable',
-  4002:'Profil invalide',
-  4003:'Échec du téléchargement depuis la sonnette',
-  4004:'Synchronisation indisponible (méthode héritage)',
-  4100:'Échec du chargement du profil',
-  4103:'Échec du transfert du fichier',
-  4200:'Échec de l’application du profil',
-  4205:'Permission refusée en appliquant le profil',
-  4301:'Stockage de la sonnette plein',
-};
 function humanErr(e){
-  if(e && e.code && ERR_MAP[e.code]) return ERR_MAP[e.code];
-  return (e && e.message) ? e.message : 'Erreur inconnue';
+  if(e && e.code && TR['err.'+e.code]) return t('err.'+e.code);
+  return (e && e.message) ? e.message : t('err.unknown');
 }
 
 /* ---------- toasts & modal ---------- */
 function toast(msg, type='info'){
   const wrap = $('#toasts');
-  const t = document.createElement('div');
-  t.className = 'toast '+type;
-  t.innerHTML = '<span>'+icon(type==='success'?'check':type==='error'?'alert':'info')+'</span><span>'+esc(msg)+'</span>';
-  wrap.appendChild(t);
-  setTimeout(()=>{t.classList.add('out'); setTimeout(()=>t.remove(),320);}, 3800);
+  const el = document.createElement('div');
+  el.className = 'toast '+type;
+  el.innerHTML = '<span>'+icon(type==='success'?'check':type==='error'?'alert':'info')+'</span><span>'+esc(msg)+'</span>';
+  wrap.appendChild(el);
+  setTimeout(()=>{el.classList.add('out'); setTimeout(()=>el.remove(),320);}, 3800);
 }
 function openModal(html, wide=false){
   const box = $('#modal-box');
@@ -450,15 +697,15 @@ function replaceProfile(p){
 /* ---------- status badge ---------- */
 function statusInfo(){
   const p = currentProfile();
-  if(!p) return {txt:'Aucun profil', cls:'dim'};
-  if(state.app.applyMethod !== 'ipc') return {txt:'Statut indisponible', cls:'dim'};
-  if(dirty) return {txt:'Non synchronisé', cls:'warn'};
-  if(sync.loading) return {txt:'Vérification…', cls:'dim'};
-  if(sync.error) return {txt:'Statut indisponible', cls:'dim'};
+  if(!p) return {txt:t('status.noProfile'), key:'noProfile', cls:'dim'};
+  if(state.app.applyMethod !== 'ipc') return {txt:t('status.unavailable'), key:'unavailable', cls:'dim'};
+  if(dirty) return {txt:t('status.notSynced'), key:'notSynced', cls:'warn'};
+  if(sync.loading) return {txt:t('status.checking'), key:'checking', cls:'dim'};
+  if(sync.error) return {txt:t('status.unavailable'), key:'unavailable', cls:'dim'};
   const s = sync.byName[selectedName];
-  if(s==='identical') return {txt:'Synchronisé', cls:'ok'};
-  if(s==='different') return {txt:'Non synchronisé', cls:'warn'};
-  return {txt:'Statut inconnu', cls:'dim'};
+  if(s==='identical') return {txt:t('status.synced'), key:'synced', cls:'ok'};
+  if(s==='different') return {txt:t('status.notSynced'), key:'notSynced', cls:'warn'};
+  return {txt:t('status.unknown'), key:'unknown', cls:'dim'};
 }
 function updateBadge(){
   const info = statusInfo();
@@ -466,9 +713,9 @@ function updateBadge(){
   badge.className = 'badge '+info.cls;
   $('#status-text').textContent = info.txt;
   let note = '';
-  if(state && state.app.applyMethod !== 'ipc') note = 'La méthode « héritage » ne permet pas de comparer le carillon.';
-  else if(info.txt==='Synchronisé') note = 'Le profil correspond à ce qui est sur le carillon.';
-  else if(info.txt==='Non synchronisé') note = dirty ? 'Modifications locales non envoyées.' : 'Le carillon affiche autre chose.';
+  if(state && state.app.applyMethod !== 'ipc') note = t('status.legacyNote');
+  else if(info.key==='synced') note = t('status.syncedNote');
+  else if(info.key==='notSynced') note = dirty ? t('status.notSyncedDirty') : t('status.notSyncedDifferent');
   $('#status-note').textContent = note;
 }
 async function refreshSync(){
@@ -499,9 +746,8 @@ function render(){
   $('#btn-rename').disabled = !p;
   const ipcMode = state.app.applyMethod === 'ipc';
   $('#btn-import').disabled = !ipcMode;
-  $('#btn-import').title = ipcMode
-    ? 'Lire les infos du carillon (nouveau profil)'
-    : 'Indisponible avec la méthode héritage';
+  $('#btn-import').title = ipcMode ? t('btn.readDoorbell') : t('status.legacyUnavailable');
+  $('#btn-import').setAttribute('aria-label', $('#btn-import').title);
   $('#btn-save').disabled = !p;
   $('#btn-sync').disabled = !p;
   updateBadge();
@@ -510,9 +756,9 @@ function render(){
   if(!p){
     cards.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
       ${icon('bell')}
-      <div style="font-weight:700;color:var(--text)">Aucun profil</div>
-      <div>Créez un profil pour choisir une image et une sonnerie.</div>
-      <button class="btn btn-primary" id="empty-new">${icon('plus')}Nouveau profil</button>
+      <div style="font-weight:700;color:var(--text)">${esc(t('empty.title'))}</div>
+      <div>${esc(t('empty.desc'))}</div>
+      <button class="btn btn-primary" id="empty-new">${icon('plus')}${esc(t('empty.new'))}</button>
     </div>`;
     $('#empty-new').onclick = createProfileDialog;
     return;
@@ -527,9 +773,9 @@ function render(){
     imageBody = `<div class="sprite-view" style="--sz:200px;--n:${count};--dur:${dur}s">
         <div class="sprite-strip" style="background-image:url('${imgUrl(p.name)}')"></div>
       </div>
-      <div class="media-meta">${esc(p.welcome.file)} — ${count} image${count>1?'s':''} · ${dur.toFixed(1)} s</div>`;
+      <div class="media-meta">${esc(t('image.meta',{file:p.welcome.file,count:count,unit:t(count>1?'common.images':'common.image'),dur:dur.toFixed(1)}))}</div>`;
   } else {
-    imageBody = `<div class="placeholder">${icon('image')}<span>Aucune image sur l'écran</span></div>`;
+    imageBody = `<div class="placeholder">${icon('image')}<span>${esc(t('image.none'))}</span></div>`;
   }
 
   /* ---- Sound card ---- */
@@ -539,44 +785,44 @@ function render(){
     <section class="card">
       <div class="card-head">
         <div class="ic">${icon('image')}</div>
-        <div><h2>Image de l’écran</h2><p>Animation affichée sur le carillon</p></div>
+        <div><h2>${esc(t('image.title'))}</h2><p>${esc(t('image.subtitle'))}</p></div>
       </div>
       <div class="media-box">
         ${imageBody}
         <div class="media-actions">
-          <button class="btn btn-sm" id="btn-upload-image">${icon('upload')}Changer l'image</button>
-          <button class="btn btn-sm" id="btn-tool-image">${icon('wand')}Préparer une image</button>
-          ${imgActive?`<button class="btn-link" id="btn-remove-image">Retirer</button>`:''}
+          <button class="btn btn-sm" id="btn-upload-image">${icon('upload')}${esc(t('image.change'))}</button>
+          <button class="btn btn-sm" id="btn-tool-image">${icon('wand')}${esc(t('image.prepare'))}</button>
+          ${imgActive?`<button class="btn-link" id="btn-remove-image">${esc(t('common.remove'))}</button>`:''}
         </div>
         <input type="file" id="file-image" accept=".png,image/png" hidden>
       </div>
       <div class="field">
-        <div class="slider-head"><label for="slider-duration">Durée d’affichage</label><span id="dur-val">${dur.toFixed(1)} s</span></div>
+        <div class="slider-head"><label for="slider-duration">${esc(t('image.duration'))}</label><span id="dur-val">${dur.toFixed(1)} s</span></div>
         <input type="range" id="slider-duration" min="0.5" max="10" step="0.1" value="${Math.min(10,Math.max(0.5,dur))}">
-        <span class="hint">Durée totale de l’animation (${count>1?count+' images':`${(1/dur).toFixed(1)} image/s`}). Le nombre d’images est détecté automatiquement.</span>
+        <span class="hint">${esc(t('image.durationHint',{detail: count>1 ? t('image.detailImages',{n:count}) : t('image.detailFps',{fps:(1/dur).toFixed(1)})}))}</span>
       </div>
     </section>
 
     <section class="card">
       <div class="card-head">
         <div class="ic">${icon('music')}</div>
-        <div><h2>Sonnerie</h2><p>Son joué quand on sonne au carillon</p></div>
+        <div><h2>${esc(t('sound.title'))}</h2><p>${esc(t('sound.subtitle'))}</p></div>
       </div>
       <div class="media-box">
         ${sndActive
           ? `<div style="color:var(--accent)">${icon('music')}</div><div class="media-meta">${esc(p.ringButton.file)}</div>`
-          : `<div class="placeholder">${icon('music')}<span>Aucune sonnerie</span></div>`}
+          : `<div class="placeholder">${icon('music')}<span>${esc(t('sound.none'))}</span></div>`}
         <div class="media-actions">
-          ${sndActive?`<button class="btn btn-sm" id="btn-play-sound">${icon('play')}Écouter</button>`:''}
-          <button class="btn btn-sm" id="btn-upload-sound">${icon('upload')}Changer la sonnerie</button>
-          ${sndActive?`<button class="btn-link" id="btn-remove-sound">Retirer</button>`:''}
+          ${sndActive?`<button class="btn btn-sm" id="btn-play-sound">${icon('play')}${esc(t('sound.listen'))}</button>`:''}
+          <button class="btn btn-sm" id="btn-upload-sound">${icon('upload')}${esc(t('sound.change'))}</button>
+          ${sndActive?`<button class="btn-link" id="btn-remove-sound">${esc(t('common.remove'))}</button>`:''}
         </div>
         <input type="file" id="file-sound" accept=".ogg,.wav" hidden>
       </div>
       <div class="field">
-        <div class="slider-head"><label for="slider-volume">Volume</label><span id="vol-val">${pending.volume} %</span></div>
+        <div class="slider-head"><label for="slider-volume">${esc(t('common.volume'))}</label><span id="vol-val">${pending.volume} %</span></div>
         <input type="range" id="slider-volume" min="0" max="100" step="1" value="${pending.volume}">
-        <span class="hint">Fichier OGG ou WAV (moins de 1 Mo).</span>
+        <span class="hint">${esc(t('sound.hint'))}</span>
       </div>
     </section>
   `;
@@ -623,7 +869,7 @@ function stopAudio(){
   au.load();
   playingName = null;
   const btn = $('#btn-play-sound');
-  if(btn) btn.innerHTML = icon('play')+'Écouter';
+  if(btn) btn.innerHTML = icon('play')+esc(t('sound.listen'));
 }
 function toggleAudio(name, btn){
   const au = $('#audio-preview');
@@ -634,8 +880,8 @@ function toggleAudio(name, btn){
   stopAudio();
   playingName = name;
   au.src = sndUrl(name);
-  au.play().then(()=>{ btn.innerHTML = icon('stop')+'Arrêter'; })
-    .catch(()=>{ toast('Aperçu audio indisponible','error'); stopAudio(); });
+  au.play().then(()=>{ btn.innerHTML = icon('stop')+esc(t('sound.stop')); })
+    .catch(()=>{ toast(t('toast.audioUnavailable'),'error'); stopAudio(); });
   au.onended = ()=>{ if(playingName===name) stopAudio(); };
 }
 
@@ -670,12 +916,12 @@ async function onSave(){
   if(!currentProfile()) return;
   const btn = $('#btn-save');
   const old = btn.innerHTML;
-  btn.disabled = true; btn.innerHTML = '<span class="spin"></span><span>Enregistrement…</span>';
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span><span>'+esc(t('actions.saving'))+'</span>';
   try{
     await persistMetadata();
     btn.innerHTML = old;
     render();
-    toast('Profil enregistré','success');
+    toast(t('toast.profileSaved'),'success');
     refreshSync();
   }catch(e){
     toast(humanErr(e),'error');
@@ -688,14 +934,14 @@ async function onSync(){
   setBusy(true);
   const btn = $('#btn-sync');
   const old = btn.innerHTML;
-  btn.innerHTML = '<span class="spin"></span><span>Synchronisation…</span>';
+  btn.innerHTML = '<span class="spin"></span><span>'+esc(t('actions.syncing'))+'</span>';
   try{
     await persistMetadata();
     await api(`/api/profiles/${enc(selectedName)}/apply`, {method:'POST'});
     state = await api('/api/bootstrap');
     btn.innerHTML = old;
     render();
-    toast('Carillon synchronisé','success');
+    toast(t('toast.doorbellSynced'),'success');
     refreshSync();
   }catch(e){
     toast(humanErr(e),'error');
@@ -719,20 +965,20 @@ async function removeAsset(kind){
     else { pending.ringEnabled = false; stopAudio(); }
     dirty = true;
     render();
-    toast(kind==='image'?'Image retirée':'Sonnerie retirée','success');
+    toast(kind==='image'?t('toast.imageRemoved'):t('toast.soundRemoved'),'success');
   }catch(e){ toast(humanErr(e),'error'); render(); }
 }
 
 async function uploadImageDirect(file){
   if(!currentProfile()) return;
-  if(file.size > 1048576){ toast('Image trop volumineuse (max 1 Mo)','error'); return; }
+  if(file.size > 1048576){ toast(t('toast.imageTooBig'),'error'); return; }
   // read dimensions to require the 240 x (240*n) sprite format
   let dims;
   try{
     dims = await imageDimensions(file);
-  }catch(e){ toast('Fichier image illisible','error'); return; }
+  }catch(e){ toast(t('toast.imageUnreadable'),'error'); return; }
   if(dims.height !== 240 || dims.width < 240 || dims.width % 240 !== 0){
-    toast('Dimensions incompatibles ('+dims.width+'×'+dims.height+'). Utilisez « Préparer une image ».','error');
+    toast(t('toast.imageBadDims',{w:dims.width,h:dims.height}),'error');
     return;
   }
   const frames = dims.width / 240;
@@ -756,13 +1002,13 @@ async function uploadImageDirect(file){
     pending.count = frames; pending.loop = true; pending.welcomeEnabled = true;
     dirty = true;
     render();
-    toast('Image importée','success');
+    toast(t('toast.imageImported'),'success');
   }catch(e){ toast(humanErr(e),'error'); render(); }
 }
 
 async function uploadSound(file){
   if(!currentProfile()) return;
-  if(file.size > 1048576){ toast('Son trop volumineux (max 1 Mo)','error'); return; }
+  if(file.size > 1048576){ toast(t('toast.soundTooBig'),'error'); return; }
   setBusy(true);
   try{
     const fd = new FormData();
@@ -774,7 +1020,7 @@ async function uploadSound(file){
     pending.ringEnabled = true;
     dirty = true;
     render();
-    toast('Sonnerie importée','success');
+    toast(t('toast.soundImported'),'success');
   }catch(e){ toast(humanErr(e),'error'); render(); }
 }
 
@@ -782,25 +1028,25 @@ async function uploadSound(file){
 function createProfileDialog(){
   openModal(`
     <div class="modal-head">
-      <h3>Nouveau profil</h3>
+      <h3>${esc(t('dialog.new.title'))}</h3>
       <button class="modal-x" data-close>${icon('x')}</button>
     </div>
     <div class="modal-body">
       <div class="field">
-        <label for="new-prof-name">Nom du profil</label>
-        <input type="text" id="new-prof-name" placeholder="Ex. Noël, Halloween, Défaut…" maxlength="60">
-        <span class="hint">Les fichiers seront rangés dans un dossier au même nom.</span>
+        <label for="new-prof-name">${esc(t('dialog.profileName'))}</label>
+        <input type="text" id="new-prof-name" placeholder="${esc(t('dialog.profilePlaceholder'))}" maxlength="60">
+        <span class="hint">${esc(t('dialog.folderHint'))}</span>
       </div>
     </div>
     <div class="modal-foot">
-      <button class="btn" data-close>Annuler</button>
-      <button class="btn btn-primary" id="new-prof-create">${icon('plus')}Créer</button>
+      <button class="btn" data-close>${esc(t('common.cancel'))}</button>
+      <button class="btn btn-primary" id="new-prof-create">${icon('plus')}${esc(t('common.create'))}</button>
     </div>
   `);
   const input = $('#new-prof-name');
   const go = async ()=>{
     const val = input.value.trim();
-    if(!val){ toast('Indiquez un nom de profil','error'); return; }
+    if(!val){ toast(t('toast.nameRequired'),'error'); return; }
     const btn = $('#new-prof-create'); btn.disabled = true;
     try{
       const p = await api('/api/profiles', {
@@ -809,7 +1055,7 @@ function createProfileDialog(){
       replaceProfile(p);
       closeModal();
       selectProfile(p.name, {dirty:true, skipSync:true});
-      toast('Profil « '+p.name+' » créé','success');
+      toast(t('toast.profileCreated',{name:p.name}),'success');
       refreshSync();
     }catch(e){ toast(humanErr(e),'error'); btn.disabled = false; }
   };
@@ -820,25 +1066,25 @@ function createProfileDialog(){
 
 function importProfileDialog(){
   if(state.app.applyMethod !== 'ipc'){
-    toast('Lecture du carillon indisponible avec la méthode héritage','error');
+    toast(t('toast.readUnavailable'),'error');
     return;
   }
   openModal(`
     <div class="modal-head">
-      <h3>Lire les infos du carillon</h3>
+      <h3>${esc(t('dialog.read.title'))}</h3>
       <button class="modal-x" data-close>${icon('x')}</button>
     </div>
     <div class="modal-body">
-      <div class="note info">L’image et la sonnerie actuellement configurées sur le carillon seront récupérées dans un <strong>nouveau profil</strong>.</div>
+      <div class="note info">${t('dialog.read.note')}</div>
       <div class="field">
-        <label for="imp-prof-name">Nom du nouveau profil</label>
-        <input type="text" id="imp-prof-name" placeholder="Ex. Copie du carillon" maxlength="60">
-        <span class="hint">Les fichiers seront rangés dans un dossier au même nom.</span>
+        <label for="imp-prof-name">${esc(t('dialog.newProfileName'))}</label>
+        <input type="text" id="imp-prof-name" placeholder="${esc(t('dialog.read.placeholder'))}" maxlength="60">
+        <span class="hint">${esc(t('dialog.folderHint'))}</span>
       </div>
     </div>
     <div class="modal-foot">
-      <button class="btn" data-close>Annuler</button>
-      <button class="btn btn-primary" id="imp-go">${icon('download')}Lire depuis le carillon</button>
+      <button class="btn" data-close>${esc(t('common.cancel'))}</button>
+      <button class="btn btn-primary" id="imp-go">${icon('download')}${esc(t('dialog.read.button'))}</button>
     </div>
   `);
   const input = $('#imp-prof-name');
@@ -846,9 +1092,9 @@ function importProfileDialog(){
   const btnHtml = btn.innerHTML;
   const go = async ()=>{
     const val = input.value.trim();
-    if(!val){ toast('Indiquez un nom de profil','error'); return; }
+    if(!val){ toast(t('toast.nameRequired'),'error'); return; }
     btn.disabled = true;
-    btn.innerHTML = '<span class="spin"></span><span>Lecture…</span>';
+    btn.innerHTML = '<span class="spin"></span><span>'+esc(t('actions.reading'))+'</span>';
     let created = null;
     try{
       created = await api('/api/profiles', {
@@ -859,7 +1105,7 @@ function importProfileDialog(){
       bumpRev(created.name);
       closeModal();
       selectProfile(created.name, {dirty:false, skipSync:true});
-      toast('Profil « '+created.name+' » créé depuis le carillon','success');
+      toast(t('toast.profileFromDoorbell',{name:created.name}),'success');
       refreshSync();
     }catch(e){
       if(created){
@@ -879,19 +1125,19 @@ function renameProfileDialog(){
   const p = currentProfile(); if(!p) return;
   openModal(`
     <div class="modal-head">
-      <h3>Renommer le profil</h3>
+      <h3>${esc(t('dialog.rename.title'))}</h3>
       <button class="modal-x" data-close>${icon('x')}</button>
     </div>
     <div class="modal-body">
       <div class="field">
-        <label for="rename-prof-name">Nouveau nom</label>
+        <label for="rename-prof-name">${esc(t('dialog.rename.label'))}</label>
         <input type="text" id="rename-prof-name" value="${esc(p.name)}" maxlength="60">
-        <span class="hint">Le dossier du profil et son nom dans l’interface seront renommés.</span>
+        <span class="hint">${esc(t('dialog.rename.hint'))}</span>
       </div>
     </div>
     <div class="modal-foot">
-      <button class="btn" data-close>Annuler</button>
-      <button class="btn btn-primary" id="rename-go">${icon('edit')}Renommer</button>
+      <button class="btn" data-close>${esc(t('common.cancel'))}</button>
+      <button class="btn btn-primary" id="rename-go">${icon('edit')}${esc(t('common.rename'))}</button>
     </div>
   `);
   const input = $('#rename-prof-name');
@@ -900,9 +1146,9 @@ function renameProfileDialog(){
   input.select();
   const go = async ()=>{
     const val = input.value.trim();
-    if(!val){ toast('Indiquez un nom de profil','error'); return; }
+    if(!val){ toast(t('toast.nameRequired'),'error'); return; }
     btn.disabled = true;
-    btn.innerHTML = '<span class="spin"></span><span>Renommage…</span>';
+    btn.innerHTML = '<span class="spin"></span><span>'+esc(t('actions.renaming'))+'</span>';
     try{
       const old = p.name;
       const updated = await api(`/api/profiles/${enc(old)}/rename`, {
@@ -919,7 +1165,7 @@ function renameProfileDialog(){
       }
       closeModal();
       render();
-      toast('Profil renommé en « '+updated.name+' »','success');
+      toast(t('toast.profileRenamed',{name:updated.name}),'success');
       refreshSync();
     }catch(e){
       toast(humanErr(e),'error');
@@ -936,35 +1182,34 @@ function openPackageDialog(){
   const p = currentProfile();
   openModal(`
     <div class="modal-head">
-      <h3>Importer / exporter un profil</h3>
+      <h3>${esc(t('dialog.pkg.title'))}</h3>
       <button class="modal-x" data-close>${icon('x')}</button>
     </div>
     <div class="modal-body">
       <div>
-        <div class="sec-title">Exporter le profil actuel</div>
+        <div class="sec-title">${esc(t('dialog.pkg.exportTitle'))}</div>
         <p style="font-size:.84rem;color:var(--text-dim);margin-bottom:10px">
-          Crée un fichier <code>.carillon</code> avec l’image, la sonnerie et les réglages
-          ${p ? `du profil « <strong>${esc(p.name)}</strong> »` : ''}.
+          ${p ? t('dialog.pkg.exportDescWith',{name:esc(p.name)}) : t('dialog.pkg.exportDescNo')}
         </p>
-        <button class="btn" id="pkg-export" ${p?'':'disabled'}>${icon('download')}Télécharger le fichier .carillon</button>
+        <button class="btn" id="pkg-export" ${p?'':'disabled'}>${icon('download')}${esc(t('dialog.pkg.download'))}</button>
       </div>
       <div style="border-top:1px solid var(--line);padding-top:16px">
-        <div class="sec-title">Importer un profil</div>
+        <div class="sec-title">${esc(t('dialog.pkg.importTitle'))}</div>
         <div class="field" style="margin-bottom:12px">
-          <label>Fichier <code>.carillon</code></label>
-          <button class="btn" id="pkg-pick">${icon('upload')}Choisir un fichier</button>
+          <label>${t('dialog.pkg.fileLabel')}</label>
+          <button class="btn" id="pkg-pick">${icon('upload')}${esc(t('dialog.pkg.pick'))}</button>
           <input type="file" id="pkg-file" accept=".carillon,application/json" hidden>
-          <span class="hint" id="pkg-file-info">Aucun fichier sélectionné</span>
+          <span class="hint" id="pkg-file-info">${esc(t('dialog.pkg.noFile'))}</span>
         </div>
         <div class="field" style="margin-bottom:12px">
-          <label for="pkg-name">Nom du nouveau profil</label>
-          <input type="text" id="pkg-name" maxlength="60" placeholder="Ex. Noël">
+          <label for="pkg-name">${esc(t('dialog.newProfileName'))}</label>
+          <input type="text" id="pkg-name" maxlength="60" placeholder="${esc(t('dialog.profilePlaceholder'))}">
         </div>
-        <button class="btn btn-primary" id="pkg-import" disabled>${icon('package')}Importer le profil</button>
+        <button class="btn btn-primary" id="pkg-import" disabled>${icon('package')}${esc(t('dialog.pkg.importButton'))}</button>
       </div>
     </div>
     <div class="modal-foot">
-      <button class="btn" data-close>Fermer</button>
+      <button class="btn" data-close>${esc(t('common.close'))}</button>
     </div>
   `);
 
@@ -974,7 +1219,7 @@ function openPackageDialog(){
     exportBtn.onclick = async ()=>{
       const old = exportBtn.innerHTML;
       exportBtn.disabled = true;
-      exportBtn.innerHTML = '<span class="spin"></span><span>Export…</span>';
+      exportBtn.innerHTML = '<span class="spin"></span><span>'+esc(t('actions.exporting'))+'</span>';
       try{
         if(dirty){
           await persistMetadata();
@@ -984,7 +1229,7 @@ function openPackageDialog(){
         const r = await fetch(`/api/profiles/${enc(selectedName)}/export`);
         if(!r.ok){
           let data = null; try{ data = await r.json(); }catch(e){}
-          const err = new Error(data?.error || ('Erreur HTTP '+r.status));
+          const err = new Error(data?.error || (t('err.http')+' '+r.status));
           err.code = data?.code;
           throw err;
         }
@@ -999,7 +1244,7 @@ function openPackageDialog(){
         setTimeout(()=>URL.revokeObjectURL(url), 1500);
         exportBtn.disabled = false;
         exportBtn.innerHTML = old;
-        toast('Profil exporté','success');
+        toast(t('toast.profileExported'),'success');
       }catch(e){
         exportBtn.disabled = false;
         exportBtn.innerHTML = old;
@@ -1018,11 +1263,11 @@ function openPackageDialog(){
     try{
       const obj = JSON.parse(await f.text());
       if(!obj || obj.format !== 'doorbell-mqtt-unifi-profile' || obj.version !== 1){
-        throw new Error('Format de paquet invalide');
+        throw new Error(t('toast.profileInvalidFile'));
       }
       pkgData = obj;
       const count = (obj.assets || []).length;
-      $('#pkg-file-info').textContent = `${f.name} — ${count} fichier${count>1?'s':''}`;
+      $('#pkg-file-info').textContent = t('dialog.pkg.fileInfo',{name:f.name,count:count,unit:t(count>1?'common.files':'common.file')});
       if(!$('#pkg-name').value.trim()){
         $('#pkg-name').value = obj.name || f.name.replace(/\.[^.]+$/,'');
       }
@@ -1030,16 +1275,16 @@ function openPackageDialog(){
     }catch(e){
       pkgData = null;
       importBtn.disabled = true;
-      $('#pkg-file-info').textContent = 'Fichier invalide : '+(e.message || e);
-      toast('Fichier de profil invalide','error');
+      $('#pkg-file-info').textContent = t('toast.profileInvalidFile')+' : '+(e.message || e);
+      toast(t('toast.profileInvalidFile'),'error');
     }
   };
   importBtn.onclick = async ()=>{
     if(!pkgData) return;
     const name = $('#pkg-name').value.trim();
-    if(!name){ toast('Indiquez un nom de profil','error'); return; }
+    if(!name){ toast(t('toast.nameRequired'),'error'); return; }
     importBtn.disabled = true;
-    importBtn.innerHTML = '<span class="spin"></span><span>Import…</span>';
+    importBtn.innerHTML = '<span class="spin"></span><span>'+esc(t('actions.importing'))+'</span>';
     try{
       const imported = await api('/api/profiles/import', {
         method:'POST', headers:{'Content-Type':'application/json'},
@@ -1049,7 +1294,7 @@ function openPackageDialog(){
       bumpRev(imported.name);
       closeModal();
       selectProfile(imported.name, {dirty:false, skipSync:true});
-      toast('Profil « '+imported.name+' » importé','success');
+      toast(t('toast.profileImported',{name:imported.name}),'success');
       refreshSync();
     }catch(e){
       toast(humanErr(e),'error');
@@ -1062,20 +1307,20 @@ function openPackageDialog(){
 function deleteProfileDialog(){
   const p = currentProfile(); if(!p) return;
   if(state.profiles.length <= 1){
-    toast('Impossible de supprimer le dernier profil','error');
+    toast(t('toast.lastProfile'),'error');
     return;
   }
   openModal(`
     <div class="modal-head">
-      <h3>Supprimer « ${esc(p.name)} »</h3>
+      <h3>${esc(t('dialog.del.title',{name:p.name}))}</h3>
       <button class="modal-x" data-close>${icon('x')}</button>
     </div>
     <div class="modal-body">
-      <div class="note">Le profil et ses fichiers (image, sonnerie) seront supprimés définitivement. Le carillon n’est pas modifié.</div>
+      <div class="note">${esc(t('dialog.del.note'))}</div>
     </div>
     <div class="modal-foot">
-      <button class="btn" data-close>Annuler</button>
-      <button class="btn btn-danger" id="del-confirm">${icon('trash')}Supprimer</button>
+      <button class="btn" data-close>${esc(t('common.cancel'))}</button>
+      <button class="btn btn-danger" id="del-confirm">${icon('trash')}${esc(t('common.delete'))}</button>
     </div>
   `);
   $('#del-confirm').onclick = async ()=>{
@@ -1088,7 +1333,7 @@ function deleteProfileDialog(){
       closeModal();
       const next = state.profiles[0];
       selectProfile(next ? next.name : null, {skipSync:false});
-      toast('Profil supprimé','success');
+      toast(t('toast.profileDeleted'),'success');
     }catch(e){ toast(humanErr(e),'error'); btn.disabled = false; }
   };
 }
@@ -1101,39 +1346,39 @@ function openSettings(){
   const unifi = cfg.unifi || {};
   openModal(`
     <div class="modal-head">
-      <h3>Réglages</h3>
+      <h3>${esc(t('dialog.settings.title'))}</h3>
       <button class="modal-x" data-close>${icon('x')}</button>
     </div>
     <div class="modal-body">
       <div>
-        <div class="sec-title">Broker MQTT</div>
+        <div class="sec-title">${esc(t('settings.mqtt'))}</div>
         <div class="form-grid">
-          <div class="field"><label for="cfg-mqtt-host">Hôte</label><input type="text" id="cfg-mqtt-host" value="${esc(mqtt.host??'')}"></div>
-          <div class="field"><label for="cfg-mqtt-port">Port</label><input type="number" id="cfg-mqtt-port" min="1" max="65535" value="${esc(mqtt.port??1883)}"></div>
-          <div class="field"><label for="cfg-mqtt-user">Utilisateur</label><input type="text" id="cfg-mqtt-user" value="${esc(mqtt.username??'')}"></div>
-          <div class="field"><label for="cfg-mqtt-pass">Mot de passe</label><input type="password" id="cfg-mqtt-pass" value="${esc(mqtt.password??'')}"></div>
+          <div class="field"><label for="cfg-mqtt-host">${esc(t('settings.host'))}</label><input type="text" id="cfg-mqtt-host" value="${esc(mqtt.host??'')}"></div>
+          <div class="field"><label for="cfg-mqtt-port">${esc(t('settings.port'))}</label><input type="number" id="cfg-mqtt-port" min="1" max="65535" value="${esc(mqtt.port??1883)}"></div>
+          <div class="field"><label for="cfg-mqtt-user">${esc(t('settings.username'))}</label><input type="text" id="cfg-mqtt-user" value="${esc(mqtt.username??'')}"></div>
+          <div class="field"><label for="cfg-mqtt-pass">${esc(t('settings.password'))}</label><input type="password" id="cfg-mqtt-pass" value="${esc(mqtt.password??'')}"></div>
         </div>
       </div>
       <div>
-        <div class="sec-title">Sonnette</div>
+        <div class="sec-title">${esc(t('settings.doorbell'))}</div>
         <div class="form-grid">
-          <div class="field"><label for="cfg-ssh-host">Adresse du carillon</label><input type="text" id="cfg-ssh-host" value="${esc(ssh.host??'')}"></div>
-          <div class="field"><label for="cfg-ssh-port">Port SSH</label><input type="number" id="cfg-ssh-port" min="1" max="65535" value="${esc(ssh.port??22)}"></div>
-          <div class="field"><label for="cfg-ssh-user">Utilisateur SSH</label><input type="text" id="cfg-ssh-user" value="${esc(ssh.username??'ubnt')}"></div>
-          <div class="field"><label for="cfg-recovery">Code de récupération</label><input type="password" id="cfg-recovery" autocomplete="off" placeholder="Laisser vide pour conserver"><span class="hint">UniFi Protect › Settings › System</span></div>
-          <div class="field full"><label for="cfg-method">Méthode d’application</label>
+          <div class="field"><label for="cfg-ssh-host">${esc(t('settings.address'))}</label><input type="text" id="cfg-ssh-host" value="${esc(ssh.host??'')}"></div>
+          <div class="field"><label for="cfg-ssh-port">${esc(t('settings.sshPort'))}</label><input type="number" id="cfg-ssh-port" min="1" max="65535" value="${esc(ssh.port??22)}"></div>
+          <div class="field"><label for="cfg-ssh-user">${esc(t('settings.sshUser'))}</label><input type="text" id="cfg-ssh-user" value="${esc(ssh.username??'ubnt')}"></div>
+          <div class="field"><label for="cfg-recovery">${esc(t('settings.recovery'))}</label><input type="password" id="cfg-recovery" autocomplete="off" placeholder="${esc(t('settings.recoveryPlaceholder'))}"><span class="hint">${esc(t('settings.recoveryHint'))}</span></div>
+          <div class="field full"><label for="cfg-method">${esc(t('settings.applyMethod'))}</label>
             <select id="cfg-method">
-              <option value="ipc"${(unifi.apply_method??'ipc')==='ipc'?' selected':''}>IPC (rapide, recommandé)</option>
-              <option value="legacy"${(unifi.apply_method??'')==='legacy'?' selected':''}>Héritage (lent)</option>
+              <option value="ipc"${(unifi.apply_method??'ipc')==='ipc'?' selected':''}>${esc(t('settings.ipc'))}</option>
+              <option value="legacy"${(unifi.apply_method??'')==='legacy'?' selected':''}>${esc(t('settings.legacy'))}</option>
             </select>
           </div>
         </div>
       </div>
-      <div class="note">Les modifications sont enregistrées dans la configuration mais ne s’appliquent qu’après <strong>redémarrage du conteneur</strong>. Les variables d’environnement définies dans Docker restent prioritaires.</div>
+      <div class="note">${t('settings.note')}</div>
     </div>
     <div class="modal-foot">
-      <button class="btn" data-close>Annuler</button>
-      <button class="btn btn-primary" id="cfg-save">${icon('check')}Enregistrer</button>
+      <button class="btn" data-close>${esc(t('common.cancel'))}</button>
+      <button class="btn btn-primary" id="cfg-save">${icon('check')}${esc(t('common.save'))}</button>
     </div>
   `);
   $('#cfg-save').onclick = async ()=>{
@@ -1159,7 +1404,7 @@ function openSettings(){
       });
       state.config = updated;
       closeModal();
-      toast('Réglages enregistrés — redémarrez le conteneur pour les appliquer','success');
+      toast(t('toast.settingsSaved'),'success');
     }catch(e){ toast(humanErr(e),'error'); btn.disabled = false; }
   };
 }
@@ -1279,63 +1524,63 @@ function openImageTool(){
 
   openModal(`
     <div class="modal-head">
-      <h3>Préparer une image</h3>
+      <h3>${esc(t('dialog.tool.title'))}</h3>
       <button class="modal-x" data-close>${icon('x')}</button>
     </div>
     <div class="modal-body">
       <div class="constraints">
-        <span class="badge dim">PNG · 1 seule image</span>
-        <span class="badge dim">240 × 240 px / frame</span>
-        <span class="badge dim">≤ 1 Mo (1 048 576 o)</span>
-        <span class="badge dim">≤ ${UNIFI_IMG.MAX_FRAMES} frames</span>
+        <span class="badge dim">${esc(t('tool.c.single'))}</span>
+        <span class="badge dim">${esc(t('tool.c.frame'))}</span>
+        <span class="badge dim">${esc(t('tool.c.size'))}</span>
+        <span class="badge dim">${esc(t('tool.c.frames',{n:UNIFI_IMG.MAX_FRAMES}))}</span>
       </div>
       <div class="tool-grid">
         <div style="display:flex;flex-direction:column;gap:14px">
           <div class="field">
-            <label>Image ou vidéo source</label>
-            <button class="btn btn-primary" id="it-pick">${icon('upload')}Choisir une image ou une vidéo</button>
+            <label>${esc(t('tool.sourceLabel'))}</label>
+            <button class="btn btn-primary" id="it-pick">${icon('upload')}${esc(t('tool.pick'))}</button>
             <input type="file" id="it-files" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime,.mp4,.m4v,.webm,.mov" multiple hidden>
-            <span class="hint" id="it-file-info">PNG, JPG, WebP, GIF (image fixe) ou MP4/WebM (extraction des frames). Plusieurs images = une frame par image.</span>
+            <span class="hint" id="it-file-info">${esc(t('tool.sourceHint'))}</span>
           </div>
           <div class="field">
-            <label for="it-fit">Cadrage 240 × 240</label>
+            <label for="it-fit">${esc(t('tool.fitLabel'))}</label>
             <select id="it-fit">
-              <option value="contain" selected>Adapter (image entière, marges)</option>
-              <option value="cover">Remplir (recadre les bords)</option>
+              <option value="contain" selected>${esc(t('tool.fitContain'))}</option>
+              <option value="cover">${esc(t('tool.fitCover'))}</option>
             </select>
           </div>
           <div class="field" id="it-split-field" style="display:none">
             <label style="display:flex;align-items:center;gap:8px;font-size:.86rem;color:var(--text)">
               <input type="checkbox" id="it-split" style="width:auto">
-              Découper l’image en bande horizontale (plusieurs frames côte à côte)
+              ${esc(t('tool.split'))}
             </label>
           </div>
           <div class="field" id="it-frames-field" style="display:none">
-            <label for="it-frames" id="it-frames-label">Nombre de frames</label>
+            <label for="it-frames" id="it-frames-label">${esc(t('tool.framesLabel'))}</label>
             <input type="number" id="it-frames" min="1" max="${UNIFI_IMG.MAX_FRAMES}" value="1">
             <span class="hint" id="it-frames-hint"></span>
           </div>
           <div class="field" id="it-bg-field">
-            <label for="it-bg">Couleur des marges</label>
+            <label for="it-bg">${esc(t('tool.bg'))}</label>
             <input type="color" id="it-bg" value="#000000" style="width:70px;height:38px;background:none;border:none">
           </div>
           <div class="field">
-            <div class="slider-head"><label for="it-dur">Durée d’affichage totale</label><span id="it-dur-val">${toolDur.toFixed(1)} s</span></div>
+            <div class="slider-head"><label for="it-dur">${esc(t('tool.duration'))}</label><span id="it-dur-val">${toolDur.toFixed(1)} s</span></div>
             <input type="range" id="it-dur" min="0.5" max="10" step="0.1" value="${Math.min(10,Math.max(0.5,toolDur))}">
             <span class="hint" id="it-fps"></span>
           </div>
         </div>
         <div class="preview-box">
           <canvas id="it-preview" width="240" height="240"></canvas>
-          <div class="tool-summary" id="it-summary">Choisissez une image ou une vidéo pour voir l’aperçu</div>
+          <div class="tool-summary" id="it-summary">${esc(t('tool.summaryPlaceholder'))}</div>
           <div id="it-status" class="badge ok" style="display:none"></div>
         </div>
       </div>
-      <div class="note info">L’outil adapte automatiquement l’image au carillon : redimensionnement en 240 × 240 px par frame, recadrage/marges et réduction automatique du nombre de frames pour rester sous 1 Mo. Le résultat est envoyé dans le profil « ${esc(p.name)} ».</div>
+      <div class="note info">${t('tool.note',{name:esc(p.name)})}</div>
     </div>
     <div class="modal-foot">
-      <button class="btn" data-close>Annuler</button>
-      <button class="btn btn-primary" id="it-use" disabled>${icon('check')}Utiliser cette image</button>
+      <button class="btn" data-close>${esc(t('common.cancel'))}</button>
+      <button class="btn btn-primary" id="it-use" disabled>${icon('check')}${esc(t('tool.use'))}</button>
     </div>
   `, true);
 
@@ -1364,19 +1609,20 @@ function openImageTool(){
     $('#it-use').disabled = true;
     $('#it-split-field').style.display = 'none';
     $('#it-frames-field').style.display = 'none';
-    $('#it-summary').textContent = 'Chargement…';
-    setToolStatus('dim','Chargement…');
+    $('#it-summary').textContent = t('tool.loading');
+    setToolStatus('dim',t('tool.loading'));
 
     if(files.length === 1 && isVideoFile(files[0])){
       try{
         toolVideo = await loadVideoFile(files[0]);
       }catch(e){
-        if(gen===toolGen){ toast('Impossible de lire cette vidéo','error'); $('#it-summary').textContent='Vidéo illisible'; setToolStatus('warn','Vidéo illisible'); }
+        if(gen===toolGen){ toast(t('tool.videoError'),'error'); $('#it-summary').textContent=t('tool.videoUnreadable'); setToolStatus('warn',t('tool.videoUnreadable')); }
         return;
       }
       if(gen!==toolGen) return;
-      const durTxt = toolVideo.duration > 0 ? ` · ${toolVideo.duration.toFixed(1)} s` : '';
-      $('#it-file-info').textContent = `${toolVideo.name} — ${toolVideo.width}×${toolVideo.height} px${durTxt}`;
+      $('#it-file-info').textContent = toolVideo.duration > 0
+        ? t('tool.fileInfoVideo',{name:toolVideo.name,w:toolVideo.width,h:toolVideo.height,dur:toolVideo.duration.toFixed(1)})
+        : t('tool.fileInfoImage',{name:toolVideo.name,w:toolVideo.width,h:toolVideo.height});
       if(toolVideo.duration > 0){
         toolDur = Math.min(10, Math.max(0.5, Math.round(toolVideo.duration * 10) / 10));
         const ds = $('#it-dur');
@@ -1388,8 +1634,8 @@ function openImageTool(){
         ? Math.max(1, Math.min(UNIFI_IMG.DEFAULT_MAX_FRAMES, Math.max(4, Math.round(toolVideo.duration * UNIFI_IMG.DEFAULT_FPS))))
         : Math.min(UNIFI_IMG.DEFAULT_MAX_FRAMES, 12);
       $('#it-frames-field').style.display = '';
-      $('#it-frames-label').textContent = 'Nombre de frames à extraire';
-      $('#it-frames-hint').textContent = `Extrait N images réparties sur la vidéo (suggéré : ${suggested} pour ${UNIFI_IMG.DEFAULT_FPS} i/s ; réduit ensuite si > 1 Mo).`;
+      $('#it-frames-label').textContent = t('tool.framesExtract');
+      $('#it-frames-hint').textContent = t('tool.framesHintVideo',{n:suggested,fps:UNIFI_IMG.DEFAULT_FPS});
       framesInput.max = UNIFI_IMG.MAX_FRAMES;
       framesInput.disabled = false;
       framesInput.value = suggested;
@@ -1398,8 +1644,8 @@ function openImageTool(){
     }
 
     if(files.some(isVideoFile)){
-      toast('Choisissez une seule vidéo ou plusieurs images','error');
-      $('#it-summary').textContent = 'Choisissez une image ou une vidéo';
+      toast(t('tool.videoOnly'),'error');
+      $('#it-summary').textContent = t('tool.choosePrompt');
       setToolStatus('dim','');
       return;
     }
@@ -1411,22 +1657,22 @@ function openImageTool(){
         toolImages.push(loaded);
       }
     }catch(e){
-      if(gen===toolGen){ toast('Impossible de lire une des images','error'); $('#it-summary').textContent='Image illisible'; setToolStatus('warn','Image illisible'); }
+      if(gen===toolGen){ toast(t('tool.imageError'),'error'); $('#it-summary').textContent=t('tool.imageUnreadable'); setToolStatus('warn',t('tool.imageUnreadable')); }
       return;
     }
     if(gen!==toolGen) return;
 
     if(toolImages.length > UNIFI_IMG.MAX_FRAMES){
-      toast(`Maximum ${UNIFI_IMG.MAX_FRAMES} images retenues`,'info');
+      toast(t('tool.maxImages',{n:UNIFI_IMG.MAX_FRAMES}),'info');
       toolImages = toolImages.slice(0, UNIFI_IMG.MAX_FRAMES);
     }
 
     if(toolImages.length === 1){
       const im = toolImages[0];
-      $('#it-frames-label').textContent = 'Nombre de frames';
+      $('#it-frames-label').textContent = t('tool.framesLabel');
       const compatible = im.height === 240 && im.width >= 240 && im.width % 240 === 0;
       const autoFrames = compatible ? im.width/240 : 1;
-      $('#it-file-info').textContent = `${im.name} — ${im.width}×${im.height} px`;
+      $('#it-file-info').textContent = t('tool.fileInfoImage',{name:im.name,w:im.width,h:im.height});
       $('#it-split-field').style.display = '';
       splitInput.checked = compatible;
       framesInput.max = UNIFI_IMG.MAX_FRAMES;
@@ -1436,7 +1682,7 @@ function openImageTool(){
       updateImageFramesHint();
       rebuildToolFrames();
     } else if(toolImages.length > 1){
-      $('#it-file-info').textContent = `${toolImages.length} images sélectionnées (1 frame par image)`;
+      $('#it-file-info').textContent = `${toolImages.length} ${t('common.images')} — ${t('tool.hintMulti')}`;
       $('#it-frames-field').style.display = 'none';
       rebuildToolFrames();
     }
@@ -1495,11 +1741,11 @@ function updateImageFramesHint(){
   const split = $('#it-split') && $('#it-split').checked;
   const n = Math.max(1, parseInt($('#it-frames').value,10) || 1);
   if(toolImages.length > 1){
-    hint.textContent = 'Une frame par image sélectionnée.';
+    hint.textContent = t('tool.hintMulti');
   } else if(split){
-    hint.textContent = `L’image est découpée en ${n} bande${n>1?'s':''} horizontale${n>1?'s':''}.`;
+    hint.textContent = t('tool.hintSplit',{n:n});
   } else {
-    hint.textContent = 'Image fixe : une seule frame (cochez « Découper » si c’est une planche).';
+    hint.textContent = t('tool.hintStill');
   }
 }
 
@@ -1522,9 +1768,9 @@ async function extractVideoFrames(gen){
   toolOut = {frames:[], blob:null, size:0, trimmed:0, sourceCount:0};
   if(toolPreviewTimer){ clearInterval(toolPreviewTimer); toolPreviewTimer=null; }
   const useBtn = $('#it-use'); if(useBtn) useBtn.disabled = true;
-  const summary = $('#it-summary'); if(summary) summary.textContent = 'Extraction des frames…';
+  const summary = $('#it-summary'); if(summary) summary.textContent = t('tool.extracting');
   const fpsEl = $('#it-fps'); if(fpsEl) fpsEl.textContent = '';
-  setToolStatus('dim','Extraction…');
+  setToolStatus('dim',t('tool.extractingShort'));
   const framesInput = $('#it-frames');
   let n = parseInt(framesInput.value,10);
   if(!Number.isFinite(n) || n < 1) n = 1;
@@ -1535,10 +1781,10 @@ async function extractVideoFrames(gen){
   const frames = [];
   for(let i=0;i<n;i++){
     if(gen!==toolGen) return;
-    const t = v.duration > 0
+    const seekTime = v.duration > 0
       ? Math.min(Math.max(0, v.duration - 0.02), ((i + 0.5) / n) * v.duration)
       : 0;
-    await seekVideo(v.el, t);
+    await seekVideo(v.el, seekTime);
     if(gen!==toolGen) return;
     const w = v.width || v.el.videoWidth || 240;
     const h = v.height || v.el.videoHeight || 240;
@@ -1631,7 +1877,7 @@ function buildSpriteBlob(frames, fit, bg){
   return new Promise((resolve,reject)=>{
     canvas.toBlob((blob)=>{
       if(blob) resolve(blob);
-      else reject(new Error('Génération du PNG impossible'));
+      else reject(new Error(t('tool.pngError')));
     }, 'image/png');
   });
 }
@@ -1715,7 +1961,7 @@ async function analyzeToolOutput(){
     }
   }catch(e){
     if(token!==toolAnalyzeToken) return;
-    toolOut = {frames:[], blob:null, size:0, trimmed:0, sourceCount:src.length, error:e.message || 'Erreur'};
+    toolOut = {frames:[], blob:null, size:0, trimmed:0, sourceCount:src.length, error:e.message || t('tool.error')};
   } finally {
     if(token===toolAnalyzeToken){
       toolAnalyzing = false;
@@ -1733,7 +1979,7 @@ async function ensureToolOutput(){
     await analyzeToolOutput();
   }
   if(!toolOut.blob){
-    throw new Error(toolOut.error || 'Image trop lourde (limite 1 Mo)');
+    throw new Error(toolOut.error || t('tool.tooHeavy'));
   }
   return toolOut;
 }
@@ -1754,17 +2000,17 @@ function updateToolSummary(){
   if(!summary) return;
   const fpsEl = $('#it-fps');
   if(toolBusy){
-    setToolStatus('dim','Extraction…');
+    setToolStatus('dim',t('tool.extractingShort'));
     return;
   }
   if(toolAnalyzing){
-    summary.textContent = 'Analyse de la taille et adaptation à la limite 1 Mo…';
+    summary.textContent = t('tool.analyzing');
     if(fpsEl) fpsEl.textContent = '';
-    setToolStatus('dim','Analyse…');
+    setToolStatus('dim',t('tool.analyzingShort'));
     return;
   }
   if(!toolFrames.length){
-    summary.textContent = 'Choisissez une image ou une vidéo pour voir l’aperçu';
+    summary.textContent = t('tool.summaryPlaceholder');
     if(fpsEl) fpsEl.textContent = '';
     setToolStatus('', '');
     return;
@@ -1772,16 +2018,16 @@ function updateToolSummary(){
   if(toolOut.error){
     summary.textContent = toolOut.error;
     if(fpsEl) fpsEl.textContent = '';
-    setToolStatus('warn','Erreur');
+    setToolStatus('warn',t('tool.error'));
     return;
   }
   if(!toolOut.blob){
     if(toolOut.size > UNIFI_IMG.MAX_BYTES){
-      summary.textContent = 'Image trop lourde même avec 1 frame';
+      summary.textContent = t('tool.tooBigSummary');
       if(fpsEl) fpsEl.textContent = '';
-      setToolStatus('warn','Hors limite 1 Mo');
+      setToolStatus('warn',t('tool.tooBigShort'));
     } else {
-      summary.textContent = 'Prêt…';
+      summary.textContent = t('tool.ready');
       if(fpsEl) fpsEl.textContent = '';
       setToolStatus('','');
     }
@@ -1789,12 +2035,13 @@ function updateToolSummary(){
   }
   const n = toolOut.frames.length;
   const ko = Math.max(1, Math.round(toolOut.size / 1024));
-  summary.textContent = `${n} frame${n>1?'s':''} · ${toolDur.toFixed(1)} s · ${(n/toolDur).toFixed(1)} images/s`;
-  if(fpsEl) fpsEl.textContent = `${(n/toolDur).toFixed(1)} images/seconde`;
+  const framesUnit = t(n>1?'common.frames':'common.frame');
+  summary.textContent = t('tool.summaryInfo',{n:n,frames:framesUnit,dur:toolDur.toFixed(1),fps:(n/toolDur).toFixed(1),perSec:t('tool.perSec')});
+  if(fpsEl) fpsEl.textContent = `${(n/toolDur).toFixed(1)} ${t('tool.perSecond')}`;
   if(toolOut.trimmed > 0){
-    setToolStatus('warn', `Auto-ajusté : ${n} frame${n>1?'s':''} sur ${toolOut.sourceCount} · ${ko} Ko / 1024 Ko`);
+    setToolStatus('warn', t('tool.autoAdjusted',{n:n,frames:framesUnit,total:toolOut.sourceCount,ko:ko}));
   } else {
-    setToolStatus('ok', `Conforme UniFi · ${ko} Ko / 1024 Ko`);
+    setToolStatus('ok', t('tool.conform',{ko:ko}));
   }
 }
 
@@ -1825,7 +2072,7 @@ async function useToolResult(){
   const btn = $('#it-use');
   const old = btn.innerHTML;
   btn.disabled = true;
-  btn.innerHTML = '<span class="spin"></span><span>Préparation…</span>';
+  btn.innerHTML = '<span class="spin"></span><span>'+esc(t('tool.preparing'))+'</span>';
   try{
     const out = await ensureToolOutput();
     if(gen !== toolGen) return;
@@ -1850,7 +2097,7 @@ async function useToolResult(){
     dirty = true;
     closeModal();
     render();
-    toast(`Image prête (${n} frame${n>1?'s':''}, ${Math.max(1,Math.round(blob.size/1024))} Ko) — pensez à synchroniser`,'success');
+    toast(t('tool.readyToast',{n:n,frames:t(n>1?'common.frames':'common.frame'),ko:Math.max(1,Math.round(blob.size/1024))}),'success');
   }catch(e){
     toast(humanErr(e),'error');
     btn.disabled = false; btn.innerHTML = old;
@@ -1858,6 +2105,14 @@ async function useToolResult(){
 }
 
 /* ---------- boot & wiring ---------- */
+$('#lang-select').onchange = (e)=>{
+  const next = e.target.value;
+  if(!SUPPORTED_LANGS.includes(next)) return;
+  lang = next;
+  try{ localStorage.setItem('doorbell.lang', lang); }catch(err){}
+  applyLanguage();
+};
+applyLanguage();
 $('#btn-new').onclick = createProfileDialog;
 $('#btn-import').onclick = importProfileDialog;
 $('#btn-rename').onclick = renameProfileDialog;
@@ -1877,6 +2132,7 @@ async function boot(){
     sync.supported = state.app.applyMethod === 'ipc';
     $('#app-version').textContent = 'v' + state.app.version;
     $('#boot').classList.add('hide');
+    applyLanguage();
     const names = state.profiles.map(p=>p.name);
     let stored = null;
     try{ stored = localStorage.getItem('doorbell.profile'); }catch(e){}
@@ -1890,7 +2146,7 @@ async function boot(){
     if(state.app.applyMethod === 'ipc') refreshSync();
   }catch(e){
     $('#boot').classList.add('hide');
-    $('#cards').innerHTML = `<div class="empty-state" style="grid-column:1/-1">${icon('alert')}<div style="color:var(--text);font-weight:700">Connexion impossible</div><div>${esc(e.message)}</div></div>`;
+    $('#cards').innerHTML = `<div class="empty-state" style="grid-column:1/-1">${icon('alert')}<div style="color:var(--text);font-weight:700">${esc(t('boot.connectionFailed'))}</div><div>${esc(e.message)}</div></div>`;
   }
 }
 boot();

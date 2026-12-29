@@ -24,7 +24,7 @@ fn env_path(name: &str, default: &str) -> PathBuf {
 }
 
 fn print_banner() {
-    log_info!("UniFi Doorbell MQTT Service v{}", APP_VERSION);
+    log_info!("Unifi G4 Doorbell manager v{}", APP_VERSION);
     log_info!("ChrisHansenTech — https://chrishansen.tech");
     log_info!("Source: https://github.com/ChrisHansenTech/doorbell-mqtt-unifi");
     log_info!("License: MIT");

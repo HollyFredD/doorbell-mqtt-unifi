@@ -231,7 +231,7 @@ MQTT_INSTANCE=front_door
 Will display as:
 
 ```
-UniFi Doorbell MQTT Service (Front Door)
+Unifi G4 Doorbell manager (Front Door)
 ```
 
 The raw instance value is always used for machine identifiers and unique IDs. Only the display name is formatted.

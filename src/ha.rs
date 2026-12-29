@@ -278,7 +278,7 @@ pub fn command_routes(ha: &Ha) -> Vec<(String, Handler)> {
 // ---- Discovery ----
 
 const SLUG: &str = "doorbell_mqtt_unifi";
-const SERVICE_NAME: &str = "UniFi Doorbell MQTT Service";
+const SERVICE_NAME: &str = "Unifi G4 Doorbell manager";
 
 fn entity_name(name: &str, instance_human: &str) -> String {
     if instance_human.eq_ignore_ascii_case("default") {
