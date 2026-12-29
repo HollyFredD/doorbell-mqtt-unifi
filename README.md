@@ -135,19 +135,15 @@ Displays as:
 
 The service publishes MQTT discovery payloads so Home Assistant automatically creates entities for control and status.
 
-Entities include:
+Only two entities are exposed:
 
-- Preset Profile selector
-- Custom Profile Directory input
-- Download Assets button
-- **Sync from doorbell button** (pulls the doorbell's live profile into the last applied profile)
-- Test Config button
-- Last Applied Profile sensor
-- Last Error sensor
-- Status sensor
-- Last Asset Download timestamp sensor
+- **Profil** (`select`) — choose any profile available in the web interface; selecting
+  it applies the profile to the doorbell immediately.
+- **Volume sonnerie** (`number`, 0–100) — global ringtone volume, applied immediately
+  and persisted across profile changes.
 
-Automation is fully local via MQTT.
+All other entities from older versions are hidden and their retained discovery topics
+are cleared automatically. Automation is fully local via MQTT.
 
 ## Profile Validation
 
