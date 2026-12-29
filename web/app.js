@@ -258,6 +258,22 @@ const TR = {
   "web.err.noSound": ["Aucune sonnerie configurée","No ringtone configured","Kein Klingelton konfiguriert","Geen beltoon ingesteld","着信音が設定されていません"],
   "web.err.taskInterrupted": ["Tâche interrompue","Task interrupted","Aufgabe unterbrochen","Taak onderbroken","タスクが中断されました"],
   "web.err.actionFailed": ["Action en échec","Action failed","Aktion fehlgeschlagen","Actie mislukt","操作に失敗しました"],
+  "gif.button": ["Banque GIF","GIF library","GIF-Bibliothek","GIF-bibliotheek","GIFライブラリ"],
+  "gif.placeholder": ["Rechercher un GIF (ex. Noël, chat…)","Search GIFs (e.g. Christmas, cat…)","GIF suchen (z. B. Weihnachten, Katze…)","Zoek GIFs (bijv. Kerst, kat…)","GIFを検索（例：クリスマス、猫…）"],
+  "gif.search": ["Rechercher","Search","Suchen","Zoeken","検索"],
+  "gif.trending": ["Tendances","Trending","Trends","Trending","人気"],
+  "gif.attribution": ["Powered by GIPHY","Powered by GIPHY","Powered by GIPHY","Powered by GIPHY","Powered by GIPHY"],
+  "gif.noKey": ["Clé API Giphy non configurée (⚙ Réglages)","Giphy API key not configured (⚙ Settings)","Giphy-API-Schlüssel nicht konfiguriert (⚙ Einstellungen)","Giphy API-sleutel niet ingesteld (⚙ Instellingen)","Giphy APIキーが未設定です（⚙ 設定）"],
+  "gif.loading": ["Recherche…","Searching…","Suche…","Zoeken…","検索中…"],
+  "gif.noResults": ["Aucun GIF trouvé","No GIF found","Kein GIF gefunden","Geen GIF gevonden","GIFが見つかりません"],
+  "gif.downloading": ["Téléchargement du GIF…","Downloading GIF…","GIF wird heruntergeladen…","GIF downloaden…","GIFをダウンロード中…"],
+  "gif.error": ["Erreur lors de la recherche GIF","GIF search failed","GIF-Suche fehlgeschlagen","GIF-zoeken mislukt","GIF検索に失敗しました"],
+  "settings.giphyKey": ["Clé API Giphy","Giphy API key","Giphy-API-Schlüssel","Giphy API-sleutel","Giphy APIキー"],
+  "settings.giphyHint": ["Requis pour la banque GIF (developers.giphy.com)","Required for the GIF library (developers.giphy.com)","Erforderlich für die GIF-Bibliothek (developers.giphy.com)","Vereist voor de GIF-bibliotheek (developers.giphy.com)","GIFライブラリに必要（developers.giphy.com）"],
+  "web.err.giphyNoKey": ["Clé API Giphy non configurée","Giphy API key not configured","Giphy-API-Schlüssel nicht konfiguriert","Giphy API-sleutel niet ingesteld","Giphy APIキーが未設定です"],
+  "web.err.giphyApi": ["Erreur de communication avec Giphy","Giphy communication error","Kommunikationsfehler mit Giphy","Communicatiefout met Giphy","Giphyとの通信エラー"],
+  "web.err.giphyId": ["Identifiant GIF invalide","Invalid GIF id","Ungültige GIF-ID","Ongeldige GIF-id","無効なGIF IDです"],
+  "web.err.giphyMedia": ["GIF Giphy invalide ou trop volumineux","Invalid or too large Giphy GIF","Ungültiges oder zu großes Giphy-GIF","Ongeldige of te grote Giphy GIF","Giphy GIFが無効または大きすぎます"],
   "err.http": ["Erreur HTTP","HTTP error","HTTP-Fehler","HTTP-fout","HTTPエラー"],
   "sound.prepare": ["Préparer un son","Prepare a sound","Ton vorbereiten","Geluid voorbereiden","音声を準備"],
   "tool.s.title": ["Préparer un son","Prepare a sound","Ton vorbereiten","Geluid voorbereiden","音声を準備"],
@@ -1141,6 +1157,14 @@ function openSettings(){
           </div>
         </div>
       </div>
+      <div>
+        <div class="sec-title">GIPHY</div>
+        <div class="field">
+          <label for="cfg-giphy-key">${esc(t('settings.giphyKey'))}</label>
+          <input type="password" id="cfg-giphy-key" autocomplete="off" placeholder="${esc(t('settings.recoveryPlaceholder'))}">
+          <span class="hint">${esc(t('settings.giphyHint'))}</span>
+        </div>
+      </div>
       <div class="note">${t('settings.note')}</div>
     </div>
     <div class="modal-foot">
@@ -1163,13 +1187,16 @@ function openSettings(){
     updated.ssh.username = $('#cfg-ssh-user').value.trim() || 'ubnt';
     updated.unifi.apply_method = $('#cfg-method').value;
     const recovery = $('#cfg-recovery').value;
+    const giphyKey = $('#cfg-giphy-key').value.trim();
     const payload = JSON.parse(JSON.stringify(updated));
     if(recovery) payload._recovery_code = recovery;
+    if(giphyKey) payload._giphy_api_key = giphyKey;
     try{
       await api('/api/config', {
         method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
       });
       state.config = updated;
+      if(giphyKey) state.giphyEnabled = true;
       closeModal();
       toast(t('toast.settingsSaved'),'success');
     }catch(e){ toast(humanErr(e),'error'); btn.disabled = false; }
@@ -1405,7 +1432,18 @@ function openImageTool(){
             <label>${esc(t('tool.sourceLabel'))}</label>
             <button class="btn btn-primary" id="it-pick">${icon('upload')}${esc(t('tool.pick'))}</button>
             <input type="file" id="it-files" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime,.mp4,.m4v,.webm,.mov" multiple hidden>
+            <button class="btn btn-sm" id="it-gif-toggle" type="button">${icon('image')}${esc(t('gif.button'))}</button>
             <span class="hint" id="it-file-info">${esc(t('tool.sourceHint'))}</span>
+          </div>
+          <div id="it-gif-panel" style="display:none;border:1px solid var(--line);border-radius:12px;padding:10px;background:rgba(0,0,0,.18)">
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <input type="text" id="it-gif-q" placeholder="${esc(t('gif.placeholder'))}" style="flex:1;min-width:140px;background:#0a1220;border:1px solid var(--line-strong);border-radius:10px;padding:.5rem .6rem;color:var(--text)">
+              <button class="btn btn-sm" id="it-gif-search" type="button">${esc(t('gif.search'))}</button>
+              <button class="btn btn-sm" id="it-gif-trending" type="button">${esc(t('gif.trending'))}</button>
+            </div>
+            <div class="hint" id="it-gif-status" style="margin-top:6px"></div>
+            <div id="it-gif-grid" class="gif-grid"></div>
+            <div class="hint" style="margin-top:6px;opacity:.65">${esc(t('gif.attribution'))}</div>
           </div>
           <div class="field">
             <label for="it-fit">${esc(t('tool.fitLabel'))}</label>
@@ -1459,6 +1497,82 @@ function openImageTool(){
   const framesInput = $('#it-frames');
   const splitInput = $('#it-split');
   $('#it-pick').onclick = ()=>filesInput.click();
+
+  const gifPanel = $('#it-gif-panel');
+  let gifSeq = 0;
+  const setGifStatus = (text, kind)=>{
+    const el = $('#it-gif-status'); if(!el) return;
+    el.textContent = text || '';
+    el.style.color = kind === 'warn' ? 'var(--warn)' : kind === 'ok' ? 'var(--ok)' : 'var(--text-dim)';
+  };
+  const loadGiphyGif = async (item, btn)=>{
+    btn.disabled = true;
+    setGifStatus(t('gif.downloading'), 'dim');
+    try{
+      const r = await fetch('/api/gifs/' + enc(item.id) + '/download');
+      if(!r.ok){
+        let data = null; try{ data = await r.json(); }catch(e){}
+        const err = new Error(data?.error || t('gif.error'));
+        err.key = data?.key; err.code = data?.code;
+        throw err;
+      }
+      const blob = await r.blob();
+      const file = new File([blob], item.id + '.gif', {type:'image/gif'});
+      try{
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        filesInput.files = dt.files;
+        filesInput.dispatchEvent(new Event('change'));
+      }catch(e){
+        throw new Error(t('gif.error'));
+      }
+      gifPanel.style.display = 'none';
+      setGifStatus('', 'dim');
+    }catch(e){
+      toast(humanErr(e), 'error');
+      setGifStatus(humanErr(e), 'warn');
+      btn.disabled = false;
+    }
+  };
+  const runGifSearch = async (q)=>{
+    if(!state.giphyEnabled){ setGifStatus(t('gif.noKey'), 'warn'); return; }
+    const seq = ++gifSeq;
+    const grid = $('#it-gif-grid');
+    grid.innerHTML = '';
+    setGifStatus(t('gif.loading'), 'dim');
+    try{
+      const res = await api('/api/gifs/search?q=' + enc(q || '') + '&lang=' + enc(lang));
+      if(seq !== gifSeq) return;
+      const results = res.results || [];
+      if(!results.length){ setGifStatus(t('gif.noResults'), 'dim'); return; }
+      setGifStatus(String(results.length), 'dim');
+      for(const item of results){
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'gif-item'; b.title = item.title || item.id || '';
+        const img = document.createElement('img');
+        img.loading = 'lazy'; img.alt = item.title || ''; img.src = item.preview;
+        b.appendChild(img);
+        b.onclick = ()=>loadGiphyGif(item, b);
+        grid.appendChild(b);
+      }
+    }catch(e){
+      if(seq !== gifSeq) return;
+      toast(humanErr(e), 'error');
+      setGifStatus(humanErr(e), 'warn');
+    }
+  };
+  $('#it-gif-toggle').onclick = ()=>{
+    const show = gifPanel.style.display === 'none';
+    gifPanel.style.display = show ? '' : 'none';
+    if(show){
+      if(!state.giphyEnabled) setGifStatus(t('gif.noKey'), 'warn');
+      else if(!$('#it-gif-grid').children.length) runGifSearch('');
+      $('#it-gif-q').focus();
+    }
+  };
+  $('#it-gif-search').onclick = ()=>runGifSearch($('#it-gif-q').value.trim());
+  $('#it-gif-trending').onclick = ()=>{ $('#it-gif-q').value = ''; runGifSearch(''); };
+  $('#it-gif-q').addEventListener('keydown', (e)=>{ if(e.key === 'Enter'){ e.preventDefault(); runGifSearch($('#it-gif-q').value.trim()); } });
 
   const zoomInput = $('#it-zoom');
   zoomInput.oninput = ()=>{

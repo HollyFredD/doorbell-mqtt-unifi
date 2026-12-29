@@ -12,13 +12,14 @@ use crate::state;
 use crate::utils;
 
 use axum::body::Body;
-use axum::extract::{DefaultBodyLimit, Multipart, Path as AxPath, State};
+use axum::extract::{DefaultBodyLimit, Multipart, Path as AxPath, Query, State};
 use axum::http::{StatusCode, header};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
 
 use serde_json::{Value, json};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -41,6 +42,18 @@ fn json_ok(v: Value) -> Response {
 }
 
 fn web_err_key(msg: &str) -> Option<&'static str> {
+    if msg.starts_with("Clé API Giphy non configurée") {
+        return Some("web.err.giphyNoKey");
+    }
+    if msg.starts_with("Erreur API Giphy") || msg.starts_with("Impossible de contacter Giphy") {
+        return Some("web.err.giphyApi");
+    }
+    if msg.starts_with("Identifiant GIF invalide") {
+        return Some("web.err.giphyId");
+    }
+    if msg.starts_with("Réponse Giphy invalide") || msg.starts_with("GIF trop volumineux") {
+        return Some("web.err.giphyMedia");
+    }
     if msg.starts_with("« unifi.apply_method » invalide") {
         return Some("web.err.configMethodInvalid");
     }
@@ -407,6 +420,7 @@ async fn bootstrap(State(st): State<WebState>) -> Response {
         "status": last_applied,
         "profiles": list_profiles(&st.profiles_dir),
         "ringVolume": command::global_ring_volume(ctx),
+        "giphyEnabled": giphy_api_key(&st.config_path).is_some(),
     }))
 }
 
@@ -492,8 +506,15 @@ async fn update_config(State(st): State<WebState>, Json(mut body): Json<Value>) 
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(String::from);
+    let giphy_key = body
+        .get("_giphy_api_key")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(String::from);
     if let Some(obj) = body.as_object_mut() {
         obj.remove("_recovery_code");
+        obj.remove("_giphy_api_key");
         obj.remove("presets");
         obj.remove("sfx");
     }
@@ -517,6 +538,14 @@ async fn update_config(State(st): State<WebState>, Json(mut body): Json<Value>) 
             .filter(|s| !s.is_empty())
             .unwrap_or("UNIFI_PROTECT_RECOVERY_CODE");
         if let Err(e) = write_secret(&st.config_path, env_name, &code) {
+            return json_err(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Configuration enregistrée mais {e}"),
+            );
+        }
+    }
+    if let Some(key) = giphy_key {
+        if let Err(e) = write_secret(&st.config_path, "GIPHY_API_KEY", &key) {
             return json_err(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 format!("Configuration enregistrée mais {e}"),
@@ -1254,6 +1283,254 @@ async fn sync_status(State(st): State<WebState>) -> Response {
     }
 }
 
+// ---- Giphy GIF library ----
+
+const GIPHY_MAX_BYTES: usize = 15 * 1024 * 1024;
+
+fn read_secret_file(config_path: &Path, env_name: &str) -> Option<String> {
+    let dir = config_path.parent().unwrap_or_else(|| Path::new("."));
+    let content = std::fs::read_to_string(dir.join("secrets.env")).ok()?;
+    for line in content.lines() {
+        let line = line.trim();
+        if let Some((k, v)) = line.split_once('=') {
+            if k.trim() == env_name {
+                let v = v.trim().trim_matches('"').trim_matches('\'');
+                if !v.is_empty() {
+                    return Some(v.to_string());
+                }
+            }
+        }
+    }
+    None
+}
+
+fn giphy_api_key(config_path: &Path) -> Option<String> {
+    std::env::var("GIPHY_API_KEY")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .or_else(|| read_secret_file(config_path, "GIPHY_API_KEY"))
+}
+
+fn url_encode_component(s: &str) -> String {
+    let mut out = String::new();
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+fn giphy_lang(raw: Option<&String>) -> &'static str {
+    match raw.map(String::as_str) {
+        Some("fr") => "fr",
+        Some("de") => "de",
+        Some("nl") => "nl",
+        Some("ja") => "ja",
+        _ => "en",
+    }
+}
+
+fn giphy_image_url(images: &Value, keys: &[&str]) -> Option<String> {
+    for key in keys {
+        if let Some(url) = images
+            .get(*key)
+            .and_then(|v| v.get("url"))
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+        {
+            return Some(url.to_string());
+        }
+    }
+    None
+}
+
+fn giphy_dimension(images: &Value, key: &str, field: &str) -> u32 {
+    let Some(v) = images.get(key).and_then(|o| o.get(field)) else {
+        return 0;
+    };
+    if let Some(n) = v.as_u64() {
+        return n as u32;
+    }
+    if let Some(s) = v.as_str() {
+        return s.parse::<u32>().unwrap_or(0);
+    }
+    0
+}
+
+fn parse_giphy_results(body: &Value) -> Vec<Value> {
+    let Some(items) = body.get("data").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    items
+        .iter()
+        .filter_map(|gif| {
+            let id = gif.get("id").and_then(Value::as_str)?;
+            let images = gif.get("images")?;
+            let preview = giphy_image_url(
+                images,
+                &[
+                    "fixed_width_still",
+                    "fixed_width",
+                    "downsized_still",
+                    "downsized_medium",
+                ],
+            )?;
+            let title = gif.get("title").and_then(Value::as_str).unwrap_or("");
+            Some(json!({
+                "id": id,
+                "title": title,
+                "preview": preview,
+                "width": giphy_dimension(images, "original", "width"),
+                "height": giphy_dimension(images, "original", "height"),
+            }))
+        })
+        .collect()
+}
+
+fn giphy_client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(12))
+        .user_agent("Unifi-G4-Doorbell-manager/1.1")
+        .build()
+        .unwrap_or_default()
+}
+
+async fn giphy_search(
+    State(st): State<WebState>,
+    Query(params): Query<HashMap<String, String>>,
+) -> Response {
+    let Some(key) = giphy_api_key(&st.config_path) else {
+        return json_err(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Clé API Giphy non configurée",
+        );
+    };
+    let query = params.get("q").map(|s| s.trim()).unwrap_or("").to_string();
+    let lang = giphy_lang(params.get("lang"));
+    let encoded_key = url_encode_component(&key);
+    let url = if query.is_empty() {
+        format!(
+            "https://api.giphy.com/v1/gifs/trending?api_key={encoded_key}&limit=24&rating=g&lang={lang}"
+        )
+    } else {
+        format!(
+            "https://api.giphy.com/v1/gifs/search?api_key={encoded_key}&q={}&limit=24&rating=g&lang={lang}",
+            url_encode_component(&query)
+        )
+    };
+
+    let client = giphy_client();
+    let resp = match client.get(&url).send().await {
+        Ok(r) => r,
+        Err(_) => {
+            return json_err(StatusCode::BAD_GATEWAY, "Impossible de contacter Giphy");
+        }
+    };
+    if !resp.status().is_success() {
+        return json_err(StatusCode::BAD_GATEWAY, "Erreur API Giphy");
+    }
+    let body: Value = match resp.json().await {
+        Ok(v) => v,
+        Err(_) => return json_err(StatusCode::BAD_GATEWAY, "Réponse Giphy invalide"),
+    };
+    let results = parse_giphy_results(&body);
+    json_ok(json!({ "provider": "giphy", "results": results }))
+}
+
+async fn giphy_download(State(st): State<WebState>, AxPath(id): AxPath<String>) -> Response {
+    if id.is_empty()
+        || id.len() > 64
+        || !id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        return json_err(StatusCode::BAD_REQUEST, "Identifiant GIF invalide");
+    }
+    let Some(key) = giphy_api_key(&st.config_path) else {
+        return json_err(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Clé API Giphy non configurée",
+        );
+    };
+
+    let client = giphy_client();
+    let api_url = format!(
+        "https://api.giphy.com/v1/gifs/{}?api_key={}",
+        url_encode_component(&id),
+        url_encode_component(&key)
+    );
+    let resp = match client.get(&api_url).send().await {
+        Ok(r) => r,
+        Err(_) => {
+            return json_err(StatusCode::BAD_GATEWAY, "Impossible de contacter Giphy");
+        }
+    };
+    if !resp.status().is_success() {
+        return json_err(StatusCode::BAD_GATEWAY, "Erreur API Giphy");
+    }
+    let body: Value = match resp.json().await {
+        Ok(v) => v,
+        Err(_) => return json_err(StatusCode::BAD_GATEWAY, "Réponse Giphy invalide"),
+    };
+    let Some(images) = body.pointer("/data/images") else {
+        return json_err(StatusCode::BAD_GATEWAY, "Réponse Giphy invalide");
+    };
+    let Some(media_url) = giphy_image_url(
+        images,
+        &[
+            "original",
+            "downsized_large",
+            "downsized_medium",
+            "downsized",
+        ],
+    ) else {
+        return json_err(StatusCode::BAD_GATEWAY, "Réponse Giphy invalide");
+    };
+    let parsed_host = media_url
+        .strip_prefix("https://")
+        .and_then(|rest| rest.split('/').next())
+        .unwrap_or("");
+    if parsed_host != "giphy.com" && !parsed_host.ends_with(".giphy.com") {
+        return json_err(StatusCode::BAD_GATEWAY, "Réponse Giphy invalide");
+    }
+
+    let media = match client.get(&media_url).send().await {
+        Ok(r) => r,
+        Err(_) => {
+            return json_err(StatusCode::BAD_GATEWAY, "Impossible de contacter Giphy");
+        }
+    };
+    if !media.status().is_success() {
+        return json_err(StatusCode::BAD_GATEWAY, "Erreur API Giphy");
+    }
+    if let Some(len) = media.content_length() {
+        if len > GIPHY_MAX_BYTES as u64 {
+            return json_err(StatusCode::PAYLOAD_TOO_LARGE, "GIF trop volumineux");
+        }
+    }
+    let bytes = match media.bytes().await {
+        Ok(b) => b,
+        Err(_) => return json_err(StatusCode::BAD_GATEWAY, "Erreur API Giphy"),
+    };
+    if bytes.len() > GIPHY_MAX_BYTES {
+        return json_err(StatusCode::PAYLOAD_TOO_LARGE, "GIF trop volumineux");
+    }
+    if bytes.len() < 6 || (&bytes[..6] != b"GIF87a" && &bytes[..6] != b"GIF89a") {
+        return json_err(StatusCode::BAD_GATEWAY, "Réponse Giphy invalide");
+    }
+
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, "image/gif")
+        .header(header::CACHE_CONTROL, "private, max-age=3600")
+        .body(Body::from(bytes.to_vec()))
+        .unwrap()
+}
+
 // ---- Server ----
 
 fn build_router(ctx: Arc<Ctx>, config_path: PathBuf, profiles_dir: PathBuf) -> Router {
@@ -1282,6 +1559,8 @@ fn build_router(ctx: Arc<Ctx>, config_path: PathBuf, profiles_dir: PathBuf) -> R
         .route("/api/profiles/{name}/apply", post(apply_profile))
         .route("/api/profiles/{name}/sync", post(pull_profile))
         .route("/api/sync/status", get(sync_status))
+        .route("/api/gifs/search", get(giphy_search))
+        .route("/api/gifs/{id}/download", get(giphy_download))
         .with_state(state)
         .layer(DefaultBodyLimit::max(12 * 1024 * 1024))
 }
@@ -1387,6 +1666,39 @@ mod tests {
             .unwrap();
         let json = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
         (status, json)
+    }
+
+    #[test]
+    fn parses_giphy_results() {
+        let body = json!({
+            "data": [{
+                "id": "abc123",
+                "title": "Test GIF",
+                "images": {
+                    "fixed_width_still": {"url": "https://media.giphy.com/thumb.gif"},
+                    "original": {"url": "https://media.giphy.com/orig.gif", "width": "480", "height": "270"}
+                }
+            }, {
+                "id": "bad",
+                "title": "No preview",
+                "images": {}
+            }]
+        });
+        let results = parse_giphy_results(&body);
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0]["id"], "abc123");
+        assert_eq!(results[0]["preview"], "https://media.giphy.com/thumb.gif");
+        assert_eq!(results[0]["width"], 480);
+        assert_eq!(results[0]["height"], 270);
+    }
+
+    #[tokio::test]
+    async fn giphy_search_requires_api_key() {
+        let (app, base) = test_app();
+        let (status, err) = send(&app, "GET", "/api/gifs/search?q=cat", None).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(err["key"], "web.err.giphyNoKey");
+        let _ = std::fs::remove_dir_all(base);
     }
 
     #[tokio::test]
