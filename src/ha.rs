@@ -145,6 +145,8 @@ pub fn availability_topic(cfg: &MqttConfig) -> String {
 
 // ---- Entities ----
 
+pub type OptionsFn = fn(&Config, &[String]) -> Vec<String>;
+
 pub struct Entity {
     pub component: &'static str,
     pub object_id: &'static str,
@@ -156,7 +158,7 @@ pub struct Entity {
     pub device_class: Option<&'static str>,
     pub value_template: Option<&'static str>,
     pub json_attributes_topic: Option<&'static str>,
-    pub options: Option<fn(&Config, &[String]) -> Vec<String>>,
+    pub options: Option<OptionsFn>,
     pub min: Option<i64>,
     pub max: Option<i64>,
     pub step: Option<f64>,
@@ -381,7 +383,8 @@ pub fn on_connect(ctx: &Ctx) {
         Err(_) => log_warn!("Failed to load last_applied.json, state will not be restored"),
     }
 
-    ctx.ha.set_ring_volume_state(command::global_ring_volume(ctx));
+    ctx.ha
+        .set_ring_volume_state(command::global_ring_volume(ctx));
     ctx.ha.set_availability(true);
 }
 
@@ -430,12 +433,7 @@ mod tests {
                 .ends_with("/ring_volume/state")
         );
 
-        let keys: Vec<_> = volume
-            .as_object()
-            .unwrap()
-            .keys()
-            .cloned()
-            .collect();
+        let keys: Vec<_> = volume.as_object().unwrap().keys().cloned().collect();
         assert_eq!(keys.first().map(String::as_str), Some("name"));
         assert_eq!(keys.last().map(String::as_str), Some("origin"));
     }

@@ -32,12 +32,7 @@ fn connect(ctx: &Ctx) -> Option<SshSession> {
 }
 
 /// Upload + apply + persist last_applied.json. Errors are reported; true on success.
-fn apply_profile(
-    ctx: &Ctx,
-    profile_dir: &Path,
-    load_error: &str,
-    state_name: &str,
-) -> bool {
+fn apply_profile(ctx: &Ctx, profile_dir: &Path, load_error: &str, state_name: &str) -> bool {
     let Some(mut p) = profile::load_from_dir(profile_dir) else {
         ctx.ha.set_error(ERROR_PROFILE_INVALID, load_error);
         return false;
@@ -72,7 +67,10 @@ fn apply_profile(
     };
 
     if method == ApplyMethod::Ipc
-        && ipc_raw.as_ref().and_then(profile::parse_apply_response).is_none()
+        && ipc_raw
+            .as_ref()
+            .and_then(profile::parse_apply_response)
+            .is_none()
     {
         ctx.ha.err(
             ERROR_STATE_PARSE_FAILED,
@@ -187,8 +185,10 @@ pub fn set_profile(ctx: &Ctx, payload: &str) {
 /// re-applies the current profile immediately so the doorbell reflects it.
 pub fn set_ring_volume(ctx: &Ctx, payload: &str) {
     let Ok(value) = payload.trim().parse::<f32>() else {
-        ctx.ha
-            .err(ERROR_INVALID_PARAMETERS, "Volume must be a number between 0 and 100");
+        ctx.ha.err(
+            ERROR_INVALID_PARAMETERS,
+            "Volume must be a number between 0 and 100",
+        );
         return;
     };
     let volume = (value.round() as i32).clamp(0, 100);

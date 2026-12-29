@@ -40,8 +40,109 @@ fn json_ok(v: Value) -> Response {
     (Json(v)).into_response()
 }
 
+fn web_err_key(msg: &str) -> Option<&'static str> {
+    if msg.starts_with("« unifi.apply_method » invalide") {
+        return Some("web.err.configMethodInvalid");
+    }
+    if msg.starts_with("nom de variable de secret invalide") {
+        return Some("web.err.secretName");
+    }
+    if msg.starts_with("écriture de secrets.env impossible") {
+        return Some("web.err.secretsWrite");
+    }
+    if msg.starts_with("Écriture impossible") {
+        return Some("web.err.writeImpossible");
+    }
+    if msg.starts_with("Configuration enregistrée mais") {
+        return Some("web.err.configSavedSecretFailed");
+    }
+    if msg.starts_with("Suppression impossible") {
+        return Some("web.err.deleteFailed");
+    }
+    if msg.starts_with("Renommage impossible") {
+        return Some("web.err.renameFailed");
+    }
+    if msg.starts_with("Type de fichier invalide") {
+        return Some("web.err.pkgFileTypeInvalid");
+    }
+    if msg.starts_with("Fichier '")
+        || msg.starts_with("Données invalides pour")
+        || msg.starts_with("Écriture de '")
+    {
+        return Some("web.err.pkgFileError");
+    }
+    if msg.starts_with("Nom d'image invalide") {
+        return Some("web.err.pkgImageName");
+    }
+    if msg.starts_with("Image '") {
+        return Some("web.err.pkgImageMissing");
+    }
+    if msg.starts_with("Nom de sonnerie invalide") {
+        return Some("web.err.pkgSoundName");
+    }
+    if msg.starts_with("Sonnerie '") {
+        return Some("web.err.pkgSoundMissing");
+    }
+    if msg.starts_with("Création du profil impossible") {
+        return Some("web.err.createProfileFailed");
+    }
+    if msg.starts_with("Tâche interrompue") {
+        return Some("web.err.taskInterrupted");
+    }
+    Some(match msg {
+        "La configuration doit être un objet JSON" => "web.err.configObject",
+        "Section « mqtt » manquante ou invalide" => "web.err.configMqtt",
+        "« mqtt.host » doit être une chaîne de caractères" => "web.err.configMqttHost",
+        "Section « ssh » manquante ou invalide" => "web.err.configSsh",
+        "« ssh.host » doit être une chaîne de caractères" => "web.err.configSshHost",
+        "« unifi » doit être un objet" => "web.err.configUnifi",
+        "« unifi.apply_method » doit être une chaîne" => "web.err.configMethodString",
+        "Nom de dossier invalide" => "web.err.invalidFolder",
+        "Ce nom est réservé" => "web.err.reservedName",
+        "Le nom du profil est requis" => "web.err.nameRequired",
+        "Le nom doit contenir au moins une lettre ou un chiffre" => "web.err.nameChars",
+        "Un profil avec ce nom existe déjà" => "web.err.profileExists",
+        "Création du dossier impossible" => "web.err.createFolder",
+        "Nom de profil invalide" => "web.err.invalidProfileName",
+        "Profil introuvable" => "web.err.profileNotFound",
+        "Profile.json illisible" | "profile.json illisible" => "web.err.profileJsonInvalid",
+        "Format de paquet invalide" => "web.err.pkgFormat",
+        "Version de paquet non supportée" => "web.err.pkgVersion",
+        "Profile.json manquant dans le paquet" | "profile.json manquant dans le paquet" => {
+            "web.err.pkgProfileMissing"
+        }
+        "Liste des fichiers manquante" => "web.err.pkgAssetsMissing",
+        "Fichier de paquet invalide" => "web.err.pkgFileInvalid",
+        "Nom de fichier manquant" => "web.err.pkgFileName",
+        "Type de fichier manquant" => "web.err.pkgFileTypeMissing",
+        "Données de fichier manquantes" => "web.err.pkgFileDataMissing",
+        "Image activée mais aucun fichier indiqué" => "web.err.pkgImageMissing",
+        "Sonnerie activée mais aucun fichier indiqué" => "web.err.pkgSoundMissing",
+        "Écriture du profil impossible" => "web.err.profileWriteFailed",
+        "Upload mal formé" => "web.err.uploadMalformed",
+        "Fichier trop volumineux" => "web.err.fileTooLarge",
+        "Fichier manquant" => "web.err.fileMissing",
+        "Champ « kind » invalide (image|sound)" => "web.err.kindInvalid",
+        "Ce nom de fichier est réservé" => "web.err.reservedFilename",
+        "Écriture du fichier impossible" => "web.err.fileWriteFailed",
+        "Déplacement du fichier impossible" => "web.err.fileMoveFailed",
+        "Mise à jour du profil impossible" => "web.err.profileUpdateFailed",
+        "Fichier introuvable" => "web.err.fileNotFound",
+        "Aucune image configurée" => "web.err.noImage",
+        "Aucune sonnerie configurée" => "web.err.noSound",
+        "Action en échec" => "web.err.actionFailed",
+        _ => return None,
+    })
+}
+
 fn json_err(status: StatusCode, msg: impl Into<String>) -> Response {
-    (status, Json(json!({ "error": msg.into() }))).into_response()
+    let msg: String = msg.into();
+    let key = web_err_key(&msg);
+    let mut body = json!({ "error": msg });
+    if let Some(key) = key {
+        body["key"] = json!(key);
+    }
+    (status, Json(body)).into_response()
 }
 
 fn is_system_dir(name: &str) -> bool {
@@ -63,9 +164,8 @@ fn list_files(dir: &Path) -> Vec<String> {
 }
 
 fn profile_to_value(name: &str, p: &profile::Profile, files: Vec<String>) -> Value {
-    let has_image = !p.welcome.file.is_empty() && files.iter().any(|f| *f == p.welcome.file);
-    let has_sound =
-        !p.ring_button.file.is_empty() && files.iter().any(|f| *f == p.ring_button.file);
+    let has_image = !p.welcome.file.is_empty() && files.contains(&p.welcome.file);
+    let has_sound = !p.ring_button.file.is_empty() && files.contains(&p.ring_button.file);
 
     json!({
         "name": name,
@@ -127,8 +227,7 @@ fn slugify(s: &str) -> String {
     out.trim_matches('_').to_string()
 }
 
-const B64_ALPHABET: &[u8; 64] =
-    b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const B64_ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 fn b64_encode(data: &[u8]) -> String {
     let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
@@ -232,7 +331,7 @@ async fn run_action(state: WebState, f: impl FnOnce(&Ctx) + Send + 'static) -> R
     });
 
     match handle.await {
-        Ok((code, _)) if code == 0 => json_ok(json!({ "ok": true })),
+        Ok((0, _)) => json_ok(json!({ "ok": true })),
         Ok((code, msg)) => {
             let message = if msg.is_empty() {
                 "Action en échec".to_string()
@@ -258,15 +357,40 @@ async fn index() -> Html<&'static str> {
     Html(HTML)
 }
 
+async fn stylesheet() -> Response {
+    (
+        [
+            (header::CONTENT_TYPE, "text/css; charset=utf-8"),
+            (header::CACHE_CONTROL, "no-cache"),
+        ],
+        include_str!("../web/style.css"),
+    )
+        .into_response()
+}
+
+async fn javascript() -> Response {
+    (
+        [
+            (
+                header::CONTENT_TYPE,
+                "application/javascript; charset=utf-8",
+            ),
+            (header::CACHE_CONTROL, "no-cache"),
+        ],
+        include_str!("../web/app.js"),
+    )
+        .into_response()
+}
+
 // ---- Bootstrap ----
 
 async fn bootstrap(State(st): State<WebState>) -> Response {
     let ctx = &st.ctx;
     let raw_config = utils::read_json_file(&st.config_path);
 
-    let last_applied = state::load(&ctx.state_dir).ok().map(|a| {
-        json!({ "profileName": a.profile_name })
-    });
+    let last_applied = state::load(&ctx.state_dir)
+        .ok()
+        .map(|a| json!({ "profileName": a.profile_name }));
 
     let method = if ctx.cfg.apply_method == ApplyMethod::Ipc {
         "ipc"
@@ -435,10 +559,16 @@ async fn create_profile(State(st): State<WebState>, Json(body): Json<Value>) -> 
     }
 
     if !utils::create_directory(&path) {
-        return json_err(StatusCode::INTERNAL_SERVER_ERROR, "Création du dossier impossible");
+        return json_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Création du dossier impossible",
+        );
     }
 
-    if !profile::write_to_file(&utils::build_path(&path, "profile.json"), &default_profile()) {
+    if !profile::write_to_file(
+        &utils::build_path(&path, "profile.json"),
+        &default_profile(),
+    ) {
         return json_err(
             StatusCode::INTERNAL_SERVER_ERROR,
             "Écriture du profil impossible",
@@ -539,10 +669,7 @@ async fn rename_profile(
 
 /// Exports a profile as a single JSON package (.carillon): profile.json plus
 /// base64-encoded image and sound assets.
-async fn export_profile(
-    State(st): State<WebState>,
-    AxPath(name): AxPath<String>,
-) -> Response {
+async fn export_profile(State(st): State<WebState>, AxPath(name): AxPath<String>) -> Response {
     if !utils::is_valid_directory_name(&name) || is_system_dir(&name) {
         return json_err(StatusCode::BAD_REQUEST, "Nom de profil invalide");
     }
@@ -603,7 +730,10 @@ fn import_profile_package(
 ) -> Result<Value, (StatusCode, String)> {
     let name = raw_name.trim();
     if name.is_empty() {
-        return Err((StatusCode::BAD_REQUEST, "Le nom du profil est requis".into()));
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "Le nom du profil est requis".into(),
+        ));
     }
     let dir_name = slugify(name);
     if dir_name.is_empty() {
@@ -633,10 +763,16 @@ fn import_profile_package(
         ));
     }
     let Some(profile_json) = pkg.get("profile").filter(|v| v.is_object()) else {
-        return Err((StatusCode::BAD_REQUEST, "Profile.json manquant dans le paquet".into()));
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "Profile.json manquant dans le paquet".into(),
+        ));
     };
     let Some(assets) = pkg.get("assets").and_then(Value::as_array) else {
-        return Err((StatusCode::BAD_REQUEST, "Liste des fichiers manquante".into()));
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "Liste des fichiers manquante".into(),
+        ));
     };
 
     let tmp_root = utils::build_path(&st.profiles_dir, "tmp");
@@ -677,18 +813,18 @@ fn import_profile_package(
                 StatusCode::BAD_REQUEST,
                 "Fichier de paquet invalide".to_string(),
             ))?;
-            let file = obj
-                .get("file")
-                .and_then(Value::as_str)
-                .ok_or((StatusCode::BAD_REQUEST, "Nom de fichier manquant".to_string()))?;
-            let kind = obj
-                .get("kind")
-                .and_then(Value::as_str)
-                .ok_or((StatusCode::BAD_REQUEST, "Type de fichier manquant".to_string()))?;
-            let data = obj
-                .get("data")
-                .and_then(Value::as_str)
-                .ok_or((StatusCode::BAD_REQUEST, "Données de fichier manquantes".to_string()))?;
+            let file = obj.get("file").and_then(Value::as_str).ok_or((
+                StatusCode::BAD_REQUEST,
+                "Nom de fichier manquant".to_string(),
+            ))?;
+            let kind = obj.get("kind").and_then(Value::as_str).ok_or((
+                StatusCode::BAD_REQUEST,
+                "Type de fichier manquant".to_string(),
+            ))?;
+            let data = obj.get("data").and_then(Value::as_str).ok_or((
+                StatusCode::BAD_REQUEST,
+                "Données de fichier manquantes".to_string(),
+            ))?;
             let cls = match kind {
                 "image" => utils::FileClass::Animation,
                 "sound" => utils::FileClass::Sound,
@@ -700,7 +836,10 @@ fn import_profile_package(
                 }
             };
             if let Err(e) = utils::is_valid_filename(file, cls) {
-                return Err((StatusCode::BAD_REQUEST, format!("Fichier '{file}' : {}", e.message)));
+                return Err((
+                    StatusCode::BAD_REQUEST,
+                    format!("Fichier '{file}' : {}", e.message),
+                ));
             }
             let bytes = b64_decode(data).ok_or((
                 StatusCode::BAD_REQUEST,
@@ -755,9 +894,7 @@ fn import_profile_package(
             ));
         }
         if !p.ring_button.file.is_empty() {
-            if let Err(e) =
-                utils::is_valid_filename(&p.ring_button.file, utils::FileClass::Sound)
-            {
+            if let Err(e) = utils::is_valid_filename(&p.ring_button.file, utils::FileClass::Sound) {
                 return Err((
                     StatusCode::BAD_REQUEST,
                     format!("Nom de sonnerie invalide : {}", e.message),
@@ -846,7 +983,10 @@ async fn update_metadata(
             p.welcome.count = v.as_f64().map(|f| f as i32).unwrap_or(p.welcome.count);
         }
         if let Some(v) = w.get("durationMs") {
-            p.welcome.duration_ms = v.as_f64().map(|f| f as i32).unwrap_or(p.welcome.duration_ms);
+            p.welcome.duration_ms = v
+                .as_f64()
+                .map(|f| f as i32)
+                .unwrap_or(p.welcome.duration_ms);
         }
         apply_fields(&mut p.welcome.file, w.get("file"));
     }
@@ -857,7 +997,10 @@ async fn update_metadata(
             p.ring_button.enabled = v.as_bool().unwrap_or(p.ring_button.enabled);
         }
         if let Some(v) = r.get("repeatTimes") {
-            p.ring_button.repeat_times = v.as_f64().map(|f| f as i32).unwrap_or(p.ring_button.repeat_times);
+            p.ring_button.repeat_times = v
+                .as_f64()
+                .map(|f| f as i32)
+                .unwrap_or(p.ring_button.repeat_times);
         }
         if let Some(v) = r.get("volume") {
             let volume = v
@@ -871,7 +1014,10 @@ async fn update_metadata(
     }
 
     if !profile::write_to_file(&utils::build_path(&dir, "profile.json"), &p) {
-        return json_err(StatusCode::INTERNAL_SERVER_ERROR, "Écriture du profil impossible");
+        return json_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Écriture du profil impossible",
+        );
     }
 
     if let Some(volume) = new_volume {
@@ -912,7 +1058,9 @@ async fn upload_asset(
                 filename = field.file_name().map(String::from);
                 match field.bytes().await {
                     Ok(b) => bytes = Some(b.to_vec()),
-                    Err(_) => return json_err(StatusCode::PAYLOAD_TOO_LARGE, "Fichier trop volumineux"),
+                    Err(_) => {
+                        return json_err(StatusCode::PAYLOAD_TOO_LARGE, "Fichier trop volumineux");
+                    }
                 }
             }
             _ => {}
@@ -929,7 +1077,12 @@ async fn upload_asset(
     let (cls, section) = match kind.as_str() {
         "image" => (utils::FileClass::Animation, "welcome"),
         "sound" => (utils::FileClass::Sound, "ringButton"),
-        _ => return json_err(StatusCode::BAD_REQUEST, "Champ « kind » invalide (image|sound)"),
+        _ => {
+            return json_err(
+                StatusCode::BAD_REQUEST,
+                "Champ « kind » invalide (image|sound)",
+            );
+        }
     };
 
     if fname.eq_ignore_ascii_case("profile.json") {
@@ -951,7 +1104,10 @@ async fn upload_asset(
 
     if std::fs::write(&tmp, &data).is_err() {
         let _ = std::fs::remove_file(&tmp);
-        return json_err(StatusCode::INTERNAL_SERVER_ERROR, "Écriture du fichier impossible");
+        return json_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Écriture du fichier impossible",
+        );
     }
 
     if let Err(e) = utils::is_valid_file(&tmp, cls) {
@@ -961,7 +1117,10 @@ async fn upload_asset(
 
     if std::fs::rename(&tmp, &target).is_err() {
         let _ = std::fs::remove_file(&tmp);
-        return json_err(StatusCode::INTERNAL_SERVER_ERROR, "Déplacement du fichier impossible");
+        return json_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Déplacement du fichier impossible",
+        );
     }
 
     let mut p = profile::load_from_dir(&dir).unwrap_or_else(default_profile);
@@ -975,7 +1134,10 @@ async fn upload_asset(
 
     if !profile::write_to_file(&utils::build_path(&dir, "profile.json"), &p) {
         let _ = std::fs::remove_file(&target);
-        return json_err(StatusCode::INTERNAL_SERVER_ERROR, "Mise à jour du profil impossible");
+        return json_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Mise à jour du profil impossible",
+        );
     }
 
     json_ok(profile_to_value(&name, &p, list_files(&dir)))
@@ -1005,10 +1167,7 @@ fn serve_file(path: &Path, mime: &str) -> Response {
     }
 }
 
-async fn profile_image(
-    State(st): State<WebState>,
-    AxPath(name): AxPath<String>,
-) -> Response {
+async fn profile_image(State(st): State<WebState>, AxPath(name): AxPath<String>) -> Response {
     let Some((dir, p)) = resolve_profile(&st, &name) else {
         return json_err(StatusCode::NOT_FOUND, "Profil introuvable");
     };
@@ -1018,10 +1177,7 @@ async fn profile_image(
     serve_file(&utils::build_path(&dir, &p.welcome.file), "image/png")
 }
 
-async fn profile_sound(
-    State(st): State<WebState>,
-    AxPath(name): AxPath<String>,
-) -> Response {
+async fn profile_sound(State(st): State<WebState>, AxPath(name): AxPath<String>) -> Response {
     let Some((dir, p)) = resolve_profile(&st, &name) else {
         return json_err(StatusCode::NOT_FOUND, "Profil introuvable");
     };
@@ -1047,7 +1203,8 @@ async fn apply_profile(State(st): State<WebState>, AxPath(name): AxPath<String>)
 
     run_action(st, move |ctx| {
         command::apply_profile_dir(ctx, &dir, &name);
-    }).await
+    })
+    .await
 }
 
 /// Pulls the doorbell's live profile into the named profile directory.
@@ -1062,7 +1219,8 @@ async fn pull_profile(State(st): State<WebState>, AxPath(name): AxPath<String>) 
 
     run_action(st, move |ctx| {
         command::sync_profile_dir(ctx, &dir, &name);
-    }).await
+    })
+    .await
 }
 
 // ---- Sync ----
@@ -1100,8 +1258,7 @@ async fn sync_status(State(st): State<WebState>) -> Response {
 
 // ---- Server ----
 
-/// Builds the router and blocks on the tokio runtime (intended for a thread).
-pub fn run(ctx: Arc<Ctx>, config_path: PathBuf, profiles_dir: PathBuf, bind: &str, port: u16) {
+fn build_router(ctx: Arc<Ctx>, config_path: PathBuf, profiles_dir: PathBuf) -> Router {
     let state = WebState {
         ctx,
         config_path,
@@ -1109,8 +1266,10 @@ pub fn run(ctx: Arc<Ctx>, config_path: PathBuf, profiles_dir: PathBuf, bind: &st
         action_lock: Arc::new(Mutex::new(())),
     };
 
-    let app = Router::new()
+    Router::new()
         .route("/", get(index))
+        .route("/style.css", get(stylesheet))
+        .route("/app.js", get(javascript))
         .route("/api/bootstrap", get(bootstrap))
         .route("/api/config", put(update_config))
         .route("/api/profiles", post(create_profile))
@@ -1126,7 +1285,12 @@ pub fn run(ctx: Arc<Ctx>, config_path: PathBuf, profiles_dir: PathBuf, bind: &st
         .route("/api/profiles/{name}/sync", post(pull_profile))
         .route("/api/sync/status", get(sync_status))
         .with_state(state)
-        .layer(DefaultBodyLimit::max(12 * 1024 * 1024));
+        .layer(DefaultBodyLimit::max(12 * 1024 * 1024))
+}
+
+/// Builds the router and blocks on the tokio runtime (intended for a thread).
+pub fn run(ctx: Arc<Ctx>, config_path: PathBuf, profiles_dir: PathBuf, bind: &str, port: u16) {
+    let app = build_router(ctx, config_path, profiles_dir);
 
     let rt = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
@@ -1160,6 +1324,165 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    fn test_app() -> (Router, PathBuf) {
+        let base = std::env::temp_dir().join(format!(
+            "doorbell-web-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let profiles = base.join("profiles");
+        let state_dir = base.join("state");
+        std::fs::create_dir_all(&profiles).unwrap();
+        std::fs::create_dir_all(&state_dir).unwrap();
+        let config_path = base.join("config.json");
+        std::fs::write(
+            &config_path,
+            std::fs::read("tests/fixtures/config/config_valid.json").unwrap(),
+        )
+        .unwrap();
+
+        let cfg = crate::config::load(&config_path).unwrap();
+        let opts = rumqttc::MqttOptions::new("web-test", "127.0.0.1", 1883);
+        let (client, conn) = rumqttc::Client::new(opts, 16);
+        let ha = crate::ha::Ha::new(client.clone(), &cfg.mqtt);
+        // Drop must not happen inside the tokio test runtime.
+        std::mem::forget(conn);
+        std::mem::forget(client);
+        let repo = crate::repo::ProfilesRepo::init(&profiles).unwrap();
+        let ctx = Arc::new(Ctx {
+            cfg,
+            ha,
+            repo,
+            state_dir,
+        });
+        let app = build_router(ctx, config_path, profiles);
+        (app, base)
+    }
+
+    async fn send(
+        app: &Router,
+        method: &str,
+        uri: &str,
+        body: Option<Value>,
+    ) -> (StatusCode, Value) {
+        use axum::body::Body;
+        use axum::http::Request;
+        use tower::ServiceExt;
+        let mut builder = Request::builder().method(method).uri(uri);
+        let req_body = if let Some(v) = body {
+            builder = builder.header("content-type", "application/json");
+            Body::from(v.to_string())
+        } else {
+            Body::empty()
+        };
+        let resp = app
+            .clone()
+            .oneshot(builder.body(req_body).unwrap())
+            .await
+            .unwrap();
+        let status = resp.status();
+        let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let json = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+        (status, json)
+    }
+
+    #[tokio::test]
+    async fn serves_static_assets() {
+        let (app, base) = test_app();
+        let (status, _) = send(&app, "GET", "/", None).await;
+        assert_eq!(status, StatusCode::OK);
+        let (status, _) = send(&app, "GET", "/style.css", None).await;
+        assert_eq!(status, StatusCode::OK);
+        let (status, _) = send(&app, "GET", "/app.js", None).await;
+        assert_eq!(status, StatusCode::OK);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[tokio::test]
+    async fn profile_crud_export_import() {
+        let (app, base) = test_app();
+        let (status, created) = send(
+            &app,
+            "POST",
+            "/api/profiles",
+            Some(json!({"name": "My Profile"})),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(created["name"], "my_profile");
+
+        let (status, updated) = send(
+            &app,
+            "PUT",
+            "/api/profiles/my_profile/metadata",
+            Some(json!({"welcome": {"enabled": false}, "ringButton": {"enabled": false, "volume": 42}})),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(updated["ringButton"]["volume"], 42);
+
+        let (status, pkg) = send(&app, "GET", "/api/profiles/my_profile/export", None).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(pkg["format"], "doorbell-mqtt-unifi-profile");
+
+        let (status, imported) = send(
+            &app,
+            "POST",
+            "/api/profiles/import",
+            Some(json!({"name": "Imported", "package": pkg})),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(imported["name"], "imported");
+
+        let (status, _) = send(
+            &app,
+            "PUT",
+            "/api/profiles/imported/rename",
+            Some(json!({"name": "Renamed"})),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+
+        let (status, _) = send(&app, "DELETE", "/api/profiles/my_profile", None).await;
+        assert_eq!(status, StatusCode::OK);
+
+        let (status, boot) = send(&app, "GET", "/api/bootstrap", None).await;
+        assert_eq!(status, StatusCode::OK);
+        let names: Vec<_> = boot["profiles"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(names, vec!["renamed"]);
+
+        let (status, _) = send(
+            &app,
+            "POST",
+            "/api/profiles",
+            Some(json!({"name": "my_profile"})),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        let (status, err) = send(
+            &app,
+            "POST",
+            "/api/profiles",
+            Some(json!({"name": "my_profile"})),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(err["key"], "web.err.profileExists");
+
+        let _ = std::fs::remove_dir_all(base);
+    }
+
     #[test]
     fn base64_roundtrip() {
         for sample in [b"".as_slice(), b"f", b"fo", b"foo", b"hello world!"] {
@@ -1182,9 +1505,12 @@ mod tests {
     #[test]
     fn rejects_missing_required_sections() {
         assert!(validate_config_value(&json!({ "mqtt": { "host": "h" } })).is_some());
-        assert!(validate_config_value(&json!({
-            "mqtt": { "host": "h" }, "ssh": {}
-        })).is_some());
+        assert!(
+            validate_config_value(&json!({
+                "mqtt": { "host": "h" }, "ssh": {}
+            }))
+            .is_some()
+        );
         assert!(validate_config_value(&json!({})).is_some());
     }
 

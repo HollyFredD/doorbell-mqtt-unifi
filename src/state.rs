@@ -54,7 +54,11 @@ pub fn load_ring_volume(state_dir: &Path) -> Option<i32> {
 
 pub fn save_ring_volume(state_dir: &Path, volume: i32) -> bool {
     utils::create_directory(state_dir)
-        && fs::write(ring_volume_path(state_dir), volume.clamp(0, 100).to_string()).is_ok()
+        && fs::write(
+            ring_volume_path(state_dir),
+            volume.clamp(0, 100).to_string(),
+        )
+        .is_ok()
 }
 
 pub fn load(state_dir: &Path) -> AppResult<AppliedState> {

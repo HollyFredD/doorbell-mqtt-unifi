@@ -20,11 +20,19 @@ jobs:
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
 
       - name: Derive version (dev-ish)
         run: |
           SHORTSHA="$(git rev-parse --short HEAD)"
           echo "VERSION=0.0.0-dev+${SHORTSHA}" >> $GITHUB_ENV
+
+      - name: Format check
+        run: cargo fmt -- --check
+
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
 
       - name: Build + test
         run: |

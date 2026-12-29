@@ -371,8 +371,6 @@ pub fn json_bool(obj: &Value, key: &str) -> Option<bool> {
     obj.get(key)?.as_bool()
 }
 
-/// Trimmed and lowercased string value; None when missing, not a string or blank.
-
 #[cfg(test)]
 mod tests {
     use super::*;

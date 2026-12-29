@@ -19,3 +19,6 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time",
 
 [profile.release]
 strip = true
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }

@@ -330,7 +330,6 @@ pub fn cmd_ipc_cli_cfg(target: &str, function: &str, config: &str) -> String {
     format!("ubnt_ipc_cli -T={target} -f=ubnt_ipc_cli -n={function} -p={config} -r=1 -F=- -z")
 }
 
-
 fn is_safe_single_quoted(s: &str) -> bool {
     !s.is_empty() && !s.contains(['\'', '\n', '\r'])
 }

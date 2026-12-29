@@ -184,6 +184,7 @@ dependencies = [
  "signal-hook",
  "ssh2",
  "tokio",
+ "tower",
 ]
 
 [[package]]
