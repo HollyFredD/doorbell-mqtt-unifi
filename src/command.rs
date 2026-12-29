@@ -40,10 +40,25 @@ fn apply_profile(
     state_name: &str,
     is_preset: bool,
 ) -> bool {
-    let Some(p) = profile::load_from_dir(profile_dir) else {
+    let Some(mut p) = profile::load_from_dir(profile_dir) else {
         ctx.ha.set_error(ERROR_PROFILE_INVALID, load_error);
         return false;
     };
+
+    // A global ringtone volume overrides every profile's stored volume.
+    if let Some(volume) = state::load_ring_volume(&ctx.state_dir) {
+        let volume = volume.clamp(0, 100);
+        if p.ring_button.volume != volume {
+            p.ring_button.volume = volume;
+            let profile_json = utils::build_path(profile_dir, "profile.json");
+            if !profile::write_to_file(&profile_json, &p) {
+                log_warn!(
+                    "Failed to persist global volume into '{}'",
+                    profile_json.display()
+                );
+            }
+        }
+    }
 
     let Some(session) = connect(ctx) else {
         return false;
@@ -180,10 +195,130 @@ pub fn apply_profile_dir(ctx: &Ctx, dir: &Path, dir_label: &str) {
     ) {
         ctx.ha.set_last_applied_profile(dir_label);
         ctx.ha.set_preset_selected("none");
+        ctx.ha.set_profile_selected(dir_label);
         ctx.ha.set_custom_directory(dir_label);
     }
 
     ctx.ha.set_state("idle");
+}
+
+/// Resolves a profile by directory name (web UI name) or preset display name.
+fn resolve_profile_dir(ctx: &Ctx, raw: &str) -> Option<(String, PathBuf)> {
+    let raw = raw.trim();
+    if raw.is_empty() {
+        return None;
+    }
+    if let Some((name, path)) = ctx
+        .repo
+        .list_profile_dirs()
+        .into_iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case(raw))
+    {
+        return Some((name, path));
+    }
+    if let Some(path) = ctx.repo.resolve_preset(&ctx.cfg.presets, raw) {
+        let name = ctx
+            .cfg
+            .presets
+            .iter()
+            .find(|p| p.display_name.eq_ignore_ascii_case(raw))
+            .map(|p| p.directory.clone())
+            .unwrap_or_else(|| raw.to_string());
+        return Some((name, path));
+    }
+    None
+}
+
+/// Effective global ringtone volume: stored override, else last applied profile volume, else 100.
+pub fn global_ring_volume(ctx: &Ctx) -> i32 {
+    if let Some(v) = state::load_ring_volume(&ctx.state_dir) {
+        return v;
+    }
+    if let Ok(last) = state::load(&ctx.state_dir) {
+        let dir = resolve_profile_dir(ctx, &last.profile_name)
+            .map(|(_, d)| d)
+            .filter(|d| utils::directory_exists(d));
+        if let Some(dir) = dir {
+            if let Some(p) = profile::load_from_dir(&dir) {
+                return p.ring_button.volume.clamp(0, 100);
+            }
+        }
+    }
+    100
+}
+
+/// Home Assistant select "Profil": resolves and applies any available profile immediately.
+pub fn set_profile(ctx: &Ctx, payload: &str) {
+    if payload.trim().is_empty() {
+        return;
+    }
+
+    ctx.ha.set_state("uploading");
+
+    let ok = match resolve_profile_dir(ctx, payload) {
+        Some((dir_name, dir)) => apply_profile(
+            ctx,
+            &dir,
+            &format!("Error loading profile.json for '{dir_name}'"),
+            &dir_name,
+            false,
+        ),
+        None => {
+            ctx.ha.set_error(
+                ERROR_PROFILE_NOT_FOUND,
+                &format!("Profile '{payload}' not found"),
+            );
+            false
+        }
+    };
+
+    if ok {
+        if let Some((dir_name, _)) = resolve_profile_dir(ctx, payload) {
+            ctx.ha.set_profile_selected(&dir_name);
+            ctx.ha.set_last_applied_profile(&dir_name);
+        }
+    }
+
+    ctx.ha.set_state("idle");
+}
+
+/// Home Assistant number "Volume sonnerie": persists the global volume and
+/// re-applies the current profile immediately so the doorbell reflects it.
+pub fn set_ring_volume(ctx: &Ctx, payload: &str) {
+    let Ok(value) = payload.trim().parse::<f32>() else {
+        ctx.ha
+            .err(ERROR_INVALID_PARAMETERS, "Volume must be a number between 0 and 100");
+        return;
+    };
+    let volume = (value.round() as i32).clamp(0, 100);
+    if !state::save_ring_volume(&ctx.state_dir, volume) {
+        ctx.ha.err(
+            ERROR_STATE_FILE_WRITE_FAILED,
+            "Failed to persist the ringtone volume",
+        );
+        return;
+    }
+
+    ctx.ha.set_ring_volume_state(volume);
+
+    if let Ok(last) = state::load(&ctx.state_dir) {
+        if let Some((dir_name, dir)) = resolve_profile_dir(ctx, &last.profile_name) {
+            if utils::directory_exists(&dir) {
+                ctx.ha.set_state("uploading");
+                if apply_profile(
+                    ctx,
+                    &dir,
+                    &format!("Error loading profile.json for '{dir_name}'"),
+                    &dir_name,
+                    false,
+                ) {
+                    ctx.ha.set_last_applied_profile(&dir_name);
+                    ctx.ha.set_profile_selected(&dir_name);
+                }
+                ctx.ha.set_state("idle");
+            }
+        }
+    }
 }
 
 /// Plays an ad-hoc sound file from the sounds directory (used by the embedded web UI).

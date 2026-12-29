@@ -300,6 +300,7 @@ async fn bootstrap(State(st): State<WebState>) -> Response {
         "config": raw_config,
         "status": last_applied,
         "profiles": list_profiles(&st.profiles_dir),
+        "ringVolume": command::global_ring_volume(ctx),
         "presets": ctx.cfg.presets.iter().map(|p| json!({
             "name": p.display_name,
             "directory": p.directory,
@@ -527,6 +528,7 @@ async fn create_profile(State(st): State<WebState>, Json(body): Json<Value>) -> 
         );
     }
 
+    crate::ha::republish_discovery(&st.ctx);
     let p = profile::load_from_dir(&path).unwrap_or_else(default_profile);
     json_ok(profile_to_value(&dir, &p, list_files(&path)))
 }
@@ -558,7 +560,10 @@ async fn delete_profile(State(st): State<WebState>, AxPath(name): AxPath<String>
     }
 
     match std::fs::remove_dir_all(&path) {
-        Ok(()) => json_ok(json!({ "ok": true })),
+        Ok(()) => {
+            crate::ha::republish_discovery(&st.ctx);
+            json_ok(json!({ "ok": true }))
+        }
         Err(e) => json_err(
             StatusCode::INTERNAL_SERVER_ERROR,
             format!("Suppression impossible : {e}"),
@@ -640,6 +645,7 @@ async fn rename_profile(
         }
     }
 
+    crate::ha::republish_discovery(&st.ctx);
     let dir = utils::build_path(&st.profiles_dir, &new_dir);
     let p = profile::load_from_dir(&dir).unwrap_or_else(default_profile);
     json_ok(profile_to_value(&new_dir, &p, list_files(&dir)))
@@ -911,7 +917,10 @@ async fn import_profile(State(st): State<WebState>, Json(body): Json<Value>) -> 
         return json_err(StatusCode::BAD_REQUEST, "Paquet manquant");
     };
     match import_profile_package(&st, name, pkg) {
-        Ok(v) => json_ok(v),
+        Ok(v) => {
+            crate::ha::republish_discovery(&st.ctx);
+            json_ok(v)
+        }
         Err((status, msg)) => json_err(status, msg),
     }
 }
@@ -956,6 +965,7 @@ async fn update_metadata(
         apply_fields(&mut p.welcome.file, w.get("file"));
     }
 
+    let mut new_volume: Option<i32> = None;
     if let Some(r) = body.get("ringButton").and_then(Value::as_object) {
         if let Some(v) = r.get("enabled") {
             p.ring_button.enabled = v.as_bool().unwrap_or(p.ring_button.enabled);
@@ -964,13 +974,23 @@ async fn update_metadata(
             p.ring_button.repeat_times = v.as_f64().map(|f| f as i32).unwrap_or(p.ring_button.repeat_times);
         }
         if let Some(v) = r.get("volume") {
-            p.ring_button.volume = v.as_f64().map(|f| f as i32).unwrap_or(p.ring_button.volume);
+            let volume = v
+                .as_f64()
+                .map(|f| (f as i32).clamp(0, 100))
+                .unwrap_or(p.ring_button.volume);
+            p.ring_button.volume = volume;
+            new_volume = Some(volume);
         }
         apply_fields(&mut p.ring_button.file, r.get("file"));
     }
 
     if !profile::write_to_file(&utils::build_path(&dir, "profile.json"), &p) {
         return json_err(StatusCode::INTERNAL_SERVER_ERROR, "Écriture du profil impossible");
+    }
+
+    if let Some(volume) = new_volume {
+        state::save_ring_volume(&st.ctx.state_dir, volume);
+        st.ctx.ha.set_ring_volume_state(volume);
     }
 
     json_ok(profile_to_value(&name, &p, list_files(&dir)))

@@ -126,6 +126,14 @@ impl Ha {
         self.publish_sub("preset/selected", preset);
     }
 
+    pub fn set_profile_selected(&self, profile: &str) {
+        self.publish_sub("profile/selected", profile);
+    }
+
+    pub fn set_ring_volume_state(&self, volume: i32) {
+        self.publish_sub("ring_volume/state", &volume.clamp(0, 100).to_string());
+    }
+
     pub fn set_sfx_preset_selected(&self, preset: &str) {
         self.publish_sub("sfxpreset/selected", preset);
     }
@@ -184,7 +192,10 @@ pub struct Entity {
     pub device_class: Option<&'static str>,
     pub value_template: Option<&'static str>,
     pub json_attributes_topic: Option<&'static str>,
-    pub options: Option<fn(&Config) -> Vec<String>>,
+    pub options: Option<fn(&Config, &[String]) -> Vec<String>>,
+    pub min: Option<i64>,
+    pub max: Option<i64>,
+    pub step: Option<f64>,
     pub handler: Option<Handler>,
 }
 
@@ -200,145 +211,60 @@ const BASE: Entity = Entity {
     value_template: None,
     json_attributes_topic: None,
     options: None,
+    min: None,
+    max: None,
+    step: None,
     handler: None,
 };
 
-fn preset_options(cfg: &Config) -> Vec<String> {
-    cfg.presets.iter().map(|p| p.display_name.clone()).collect()
-}
-
-fn sfx_preset_options(cfg: &Config) -> Vec<String> {
-    cfg.sfx_presets.iter().map(|p| p.name.clone()).collect()
+fn profile_options(_cfg: &Config, profiles: &[String]) -> Vec<String> {
+    profiles.to_vec()
 }
 
 pub const ENTITIES: &[Entity] = &[
     Entity {
-        object_id: "status",
-        name: "Status",
-        category: Some("diagnostic"),
-        state_topic: Some("status"),
-        icon: "mdi:information-outline",
-        ..BASE
-    },
-    Entity {
-        object_id: "last_error",
-        name: "Last error",
-        category: Some("diagnostic"),
-        state_topic: Some("last_error"),
-        icon: "mdi:alert-circle-outline",
-        value_template: Some("{{ value_json.message }}"),
-        json_attributes_topic: Some("last_error"),
-        ..BASE
-    },
-    Entity {
-        object_id: "last_applied_profile",
-        name: "Last applied profile",
-        state_topic: Some("last_applied_profile"),
-        icon: "mdi:badge-account",
-        ..BASE
-    },
-    Entity {
-        object_id: "profile_validation",
-        name: "Profile validation",
-        category: Some("diagnostic"),
-        state_topic: Some("profile_validation"),
-        icon: "mdi:shield-check",
-        json_attributes_topic: Some("profile_validation/attributes"),
-        ..BASE
-    },
-    Entity {
         component: "select",
-        object_id: "preset",
-        name: "Presets",
+        object_id: "profile",
+        name: "Profil",
         category: Some("config"),
-        state_topic: Some("preset/selected"),
-        command_topic: Some("cmd/preset_set"),
-        icon: "mdi:tune-variant",
-        options: Some(preset_options),
-        handler: Some(command::set_preset),
+        state_topic: Some("profile/selected"),
+        command_topic: Some("cmd/profile_set"),
+        icon: "mdi:account-switch",
+        options: Some(profile_options),
+        handler: Some(command::set_profile),
         ..BASE
     },
     Entity {
-        component: "text",
-        object_id: "custom_directory",
-        name: "Custom directory",
+        component: "number",
+        object_id: "ring_volume",
+        name: "Volume sonnerie",
         category: Some("config"),
-        state_topic: Some("custom/directory"),
-        command_topic: Some("cmd/apply_custom"),
-        icon: "mdi:folder",
-        handler: Some(command::apply_custom),
+        state_topic: Some("ring_volume/state"),
+        command_topic: Some("cmd/ring_volume"),
+        icon: "mdi:volume-high",
+        min: Some(0),
+        max: Some(100),
+        step: Some(1.0),
+        handler: Some(command::set_ring_volume),
         ..BASE
     },
-    Entity {
-        component: "button",
-        object_id: "test_config",
-        name: "Test config",
-        category: Some("config"),
-        command_topic: Some("cmd/test_config"),
-        icon: "mdi:test-tube",
-        handler: Some(command::test_config),
-        ..BASE
-    },
-    Entity {
-        component: "button",
-        object_id: "download_assets",
-        name: "Asset download",
-        command_topic: Some("cmd/download_assets"),
-        icon: "mdi:download",
-        handler: Some(command::download_assets),
-        ..BASE
-    },
-    Entity {
-        component: "button",
-        object_id: "profile_validate",
-        name: "Validate profile",
-        category: Some("config"),
-        command_topic: Some("cmd/validate_profile"),
-        icon: "mdi:check-circle-outline",
-        handler: Some(command::validate_profile),
-        ..BASE
-    },
-    Entity {
-        component: "button",
-        object_id: "reapply_last_profile",
-        name: "Reapply last profile",
-        category: Some("config"),
-        command_topic: Some("cmd/reapply_last_profile"),
-        icon: "mdi:restore",
-        handler: Some(command::reapply_last_profile),
-        ..BASE
-    },
-    Entity {
-        component: "button",
-        object_id: "sync_profile",
-        name: "Sync from doorbell",
-        category: Some("config"),
-        command_topic: Some("cmd/sync_profile"),
-        icon: "mdi:swap-vertical",
-        handler: Some(command::sync_profile),
-        ..BASE
-    },
-    Entity {
-        object_id: "last_download",
-        name: "Last asset download",
-        category: Some("diagnostic"),
-        state_topic: Some("last_download/time/state"),
-        icon: "mdi:folder-arrow-down",
-        device_class: Some("timestamp"),
-        json_attributes_topic: Some("last_download/time/attributes"),
-        ..BASE
-    },
-    Entity {
-        component: "select",
-        object_id: "sfxpreset",
-        name: "SFX presets",
-        state_topic: Some("sfxpreset/selected"),
-        command_topic: Some("cmd/sfx_preset_play"),
-        icon: "mdi:bullhorn",
-        options: Some(sfx_preset_options),
-        handler: Some(command::play_sfx_preset),
-        ..BASE
-    },
+];
+
+/// Entities published by older versions; their retained discovery topics are cleared on connect.
+const OBSOLETE_ENTITIES: &[(&str, &str)] = &[
+    ("sensor", "status"),
+    ("sensor", "last_error"),
+    ("sensor", "last_applied_profile"),
+    ("sensor", "profile_validation"),
+    ("select", "preset"),
+    ("text", "custom_directory"),
+    ("button", "test_config"),
+    ("button", "download_assets"),
+    ("button", "profile_validate"),
+    ("button", "reapply_last_profile"),
+    ("button", "sync_profile"),
+    ("sensor", "last_download"),
+    ("select", "sfxpreset"),
 ];
 
 /// Command topics and their handlers, for the router.
@@ -362,7 +288,7 @@ fn entity_name(name: &str, instance_human: &str) -> String {
     }
 }
 
-fn discovery_payload(e: &Entity, cfg: &Config) -> Value {
+fn discovery_payload(e: &Entity, cfg: &Config, profiles: &[String]) -> Value {
     let m = &cfg.mqtt;
     let base = base_topic(m);
     let topic = |sub: &str| format!("{base}/{sub}");
@@ -401,7 +327,16 @@ fn discovery_payload(e: &Entity, cfg: &Config) -> Value {
         put("command_topic", topic(t).into());
     }
     if let Some(options) = e.options {
-        put("options", options(cfg).into());
+        put("options", options(cfg, profiles).into());
+    }
+    if let Some(min) = e.min {
+        put("min", min.into());
+    }
+    if let Some(max) = e.max {
+        put("max", max.into());
+    }
+    if let Some(step) = e.step {
+        put("step", step.into());
     }
     put("icon", e.icon.into());
     if let Some(dc) = e.device_class {
@@ -435,19 +370,43 @@ fn discovery_payload(e: &Entity, cfg: &Config) -> Value {
     Value::Object(root)
 }
 
-pub fn publish_discovery(ha: &Ha, cfg: &Config) {
+pub fn profile_names(ctx: &Ctx) -> Vec<String> {
+    ctx.repo
+        .list_profile_dirs()
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect()
+}
+
+pub fn publish_discovery(ha: &Ha, cfg: &Config, profiles: &[String]) {
+    // Clear retained discovery topics of entities removed from the integration,
+    // so Home Assistant drops the old entities.
+    for (component, object_id) in OBSOLETE_ENTITIES {
+        let topic = format!(
+            "homeassistant/{component}/{}_doorbell_mqtt_{}_{}/config",
+            cfg.mqtt.prefix, cfg.mqtt.instance, object_id
+        );
+        ha.publish(&topic, "");
+    }
+
     for e in ENTITIES {
         let topic = format!(
             "homeassistant/{}/{}_doorbell_mqtt_{}_{}/config",
             e.component, cfg.mqtt.prefix, cfg.mqtt.instance, e.object_id
         );
-        ha.publish(&topic, &discovery_payload(e, cfg).to_string());
+        ha.publish(&topic, &discovery_payload(e, cfg, profiles).to_string());
     }
+}
+
+/// Republish discovery when the set of available profiles changes.
+pub fn republish_discovery(ctx: &Ctx) {
+    let profiles = profile_names(ctx);
+    publish_discovery(&ctx.ha, &ctx.cfg, &profiles);
 }
 
 /// On every (re)connect: discovery, command subscriptions, restore the last applied state, online.
 pub fn on_connect(ctx: &Ctx) {
-    publish_discovery(&ctx.ha, &ctx.cfg);
+    publish_discovery(&ctx.ha, &ctx.cfg, &profile_names(ctx));
 
     for (topic, _) in command_routes(&ctx.ha) {
         ctx.ha.subscribe(&topic);
@@ -455,17 +414,19 @@ pub fn on_connect(ctx: &Ctx) {
 
     match state::load(&ctx.state_dir) {
         Ok(last) => {
-            ctx.ha.set_last_applied_profile(&last.profile_name);
-            ctx.ha.set_preset_selected(if last.is_preset {
-                &last.profile_name
-            } else {
-                "none"
-            });
-            ctx.ha.set_custom_directory("");
+            let state_name = ctx
+                .cfg
+                .presets
+                .iter()
+                .find(|p| p.display_name.eq_ignore_ascii_case(&last.profile_name))
+                .map(|p| p.directory.clone())
+                .unwrap_or_else(|| last.profile_name.clone());
+            ctx.ha.set_profile_selected(&state_name);
         }
         Err(_) => log_warn!("Failed to load last_applied.json, state will not be restored"),
     }
 
+    ctx.ha.set_ring_volume_state(command::global_ring_volume(ctx));
     ctx.ha.set_availability(true);
 }
 
@@ -478,24 +439,43 @@ mod tests {
     fn discovery_payload_shape() {
         let cfg =
             crate::config::load(Path::new("tests/fixtures/config/config_valid.json")).unwrap();
+        let profiles = vec!["christmas".to_string(), "standard".to_string()];
 
-        let select = discovery_payload(&ENTITIES[4], &cfg);
-        assert_eq!(
-            select["options"],
-            json!(["Christmas", "New Years", "St. Patrick's Day"])
-        );
+        assert_eq!(ENTITIES.len(), 2);
+
+        let select = discovery_payload(&ENTITIES[0], &cfg, &profiles);
+        assert_eq!(select["options"], json!(["christmas", "standard"]));
         assert!(
             select["command_topic"]
                 .as_str()
                 .unwrap()
-                .ends_with("/cmd/preset_set")
+                .ends_with("/cmd/profile_set")
+        );
+        assert!(
+            select["state_topic"]
+                .as_str()
+                .unwrap()
+                .ends_with("/profile/selected")
         );
 
-        // Buttons have no state topic
-        let button = discovery_payload(&ENTITIES[6], &cfg);
-        assert!(button.get("state_topic").is_none());
+        let volume = discovery_payload(&ENTITIES[1], &cfg, &profiles);
+        assert_eq!(volume["min"], json!(0));
+        assert_eq!(volume["max"], json!(100));
+        assert_eq!(volume["step"], json!(1.0));
+        assert!(
+            volume["command_topic"]
+                .as_str()
+                .unwrap()
+                .ends_with("/cmd/ring_volume")
+        );
+        assert!(
+            volume["state_topic"]
+                .as_str()
+                .unwrap()
+                .ends_with("/ring_volume/state")
+        );
 
-        let keys: Vec<_> = discovery_payload(&ENTITIES[1], &cfg)
+        let keys: Vec<_> = volume
             .as_object()
             .unwrap()
             .keys()

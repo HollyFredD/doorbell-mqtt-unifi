@@ -420,12 +420,13 @@ function closeModal(){
 /* ---------- profile selection / pending ---------- */
 function initPending(p){
   const dur = p.welcome.durationMs > 0 ? p.welcome.durationMs : 3000;
+  const globalVol = (state && Number.isFinite(state.ringVolume)) ? state.ringVolume : p.ringButton.volume;
   pending = {
     durationMs: dur / 1000,
     count: Math.max(1, p.welcome.count || 1),
     loop: !!p.welcome.loop,
     welcomeEnabled: !!(p.welcome.enabled && p.hasImage),
-    volume: Number.isFinite(p.ringButton.volume) ? p.ringButton.volume : 100,
+    volume: Number.isFinite(globalVol) ? globalVol : 100,
     repeatTimes: p.ringButton.repeatTimes || 1,
     ringEnabled: !!(p.ringButton.enabled && p.hasSound),
   };

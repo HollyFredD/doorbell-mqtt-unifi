@@ -103,6 +103,21 @@ fn last_applied_path(state_dir: &Path) -> std::path::PathBuf {
     utils::build_path(state_dir, "last_applied.json")
 }
 
+fn ring_volume_path(state_dir: &Path) -> std::path::PathBuf {
+    utils::build_path(state_dir, "ring_volume")
+}
+
+/// Global ringtone volume override (0..=100), if it has been set.
+pub fn load_ring_volume(state_dir: &Path) -> Option<i32> {
+    let text = fs::read_to_string(ring_volume_path(state_dir)).ok()?;
+    text.trim().parse::<i32>().ok().map(|v| v.clamp(0, 100))
+}
+
+pub fn save_ring_volume(state_dir: &Path, volume: i32) -> bool {
+    utils::create_directory(state_dir)
+        && fs::write(ring_volume_path(state_dir), volume.clamp(0, 100).to_string()).is_ok()
+}
+
 pub fn load(state_dir: &Path) -> AppResult<AppliedState> {
     let path = last_applied_path(state_dir);
 
