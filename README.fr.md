@@ -15,6 +15,7 @@ Pas de cloud, pas de polling, pas d’agent sur la sonnette.
 - **Profils** : créer, renommer, supprimer, importer/exporter (fichier `.carillon`) et stocker une image d’accueil + une sonnerie + les réglages.
 - **Outil image** : choisir une image, plusieurs images, un GIF animé ou une vidéo MP4/WebM → redimensionnement automatique en **240×240 par frame**, aperçu avec déplacement/zoom, compression PNG par palette adaptative et réduction automatique des frames pour respecter les limites UniFi (planche PNG horizontale, **≤ 1 Mo**, ≤ 60 frames).
 - **Sonnerie** : charger un OGG/WAV ou utiliser **Préparer un son** (MP3/WAV/OGG/M4A/FLAC → WAV mono 16 bits, fréquence/troncature auto sous 1 Mo, normalisation du pic), écouter dans le navigateur, régler un **volume global** partagé par tous les profils.
+- **Banque GIF (Giphy)** : rechercher ou parcourir les GIF tendances et en charger un directement dans l’outil de préparation d’image (clé API Giphy gratuite à renseigner dans ⚙ Réglages ou `GIPHY_API_KEY`).
 - **Lire depuis le carillon** : récupérer l’image/sonnerie live actuelle du carillon dans un nouveau profil.
 - **Statut de synchronisation** : indique si le profil correspond à ce qui est actuellement sur le carillon.
 - **5 langues** : français, anglais, allemand, néerlandais, japonais (sélecteur de drapeaux en haut à droite).

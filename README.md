@@ -15,6 +15,7 @@ No cloud, no polling, no agent on the doorbell.
 - **Profiles**: create, rename, delete, import/export (`.carillon` package) and store a welcome image + ringtone + settings.
 - **Image tool**: pick an image, several images, an animated GIF or a MP4/WebM video → automatic resize to **240×240 per frame**, drag-to-pan/zoom crop preview, adaptive palette PNG compression and automatic frame-count reduction to stay within UniFi limits (horizontal PNG sprite, **≤ 1 MiB**, ≤ 60 frames).
 - **Ringtone**: upload OGG/WAV or use **Prepare a sound** (MP3/WAV/OGG/M4A/FLAC → mono 16-bit WAV, auto sample-rate/trim under 1 MiB, peak normalization), listen in the browser, set a **global volume** shared by all profiles.
+- **GIF library (Giphy)**: search or browse trending GIFs and load one directly into the image preparation tool (requires a free Giphy API key, set in ⚙ Settings or `GIPHY_API_KEY`).
 - **Read from doorbell**: pull the doorbell’s current live image/sound into a new profile.
 - **Sync status**: shows whether a profile matches what is currently on the doorbell.
 - **5 languages**: French, English, German, Dutch, Japanese (flags selector, top right).

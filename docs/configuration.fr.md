@@ -134,8 +134,9 @@ L’interface propose :
 - **Carte Sonnerie** : écoute navigateur, envoi OGG/WAV, slider de volume global.
 - **Enregistrer** (local) et **Synchroniser avec le carillon** (enregistre + applique).
 - **⚙ Réglages** : réglages MQTT essentiels, adresse/SSH du carillon, code de récupération
-  (enregistré dans `/config/secrets.env`), méthode d’application. Redémarrage du conteneur
-  requis pour appliquer.
+  (enregistré dans `/config/secrets.env`), méthode d’application, et la **clé API Giphy**
+  optionnelle utilisée par la banque GIF de *Préparer une image* (`GIPHY_API_KEY` ou stockée
+  dans `secrets.env`). Redémarrage du conteneur requis pour appliquer MQTT/réseau.
 - **5 langues** : français, anglais, allemand, néerlandais, japonais (sélecteur de drapeaux en
   haut à droite, mémorisé dans le navigateur).
 

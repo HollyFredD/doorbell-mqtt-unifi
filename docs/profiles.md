@@ -80,6 +80,8 @@ Controls the sound played when the doorbell button is pressed.
 - **🗑️ Delete**: remove the profile and its files (the doorbell is not changed).
 - **📦 Import / export**: export the selected profile as a single `.carillon` file (JSON with
   settings + base64 image/sound) and import it as a new profile.
+- **GIF library**: inside *Prepare an image*, the **GIF library** panel searches/browses
+  trending GIFs via Giphy (rating `g`) and loads the chosen GIF into the same pipeline.
 - **Sync status badge**: compares the selected profile with the doorbell's live state
   (**Synced** / **Not synced**). Status/Toggle check is IPC-only; in legacy mode the status is
   unavailable.

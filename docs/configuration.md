@@ -131,7 +131,9 @@ The interface provides:
 - **Ringtone card**: browser preview, upload OGG/WAV, global volume slider.
 - **Save** (local) and **Sync with doorbell** (save + apply).
 - **⚙ Settings**: essential MQTT settings, doorbell address/SSH, recovery code (stored in
-  `/config/secrets.env`), apply method. Restart container to apply.
+  `/config/secrets.env`), apply method, and the optional **Giphy API key** used by the GIF
+  library in *Prepare an image* (`GIPHY_API_KEY` env or stored in `secrets.env`). Restart
+  container to apply network/MQTT settings.
 - **5 languages**: French, English, German, Dutch, Japanese (flag selector top right,
   remembered in browser).
 

@@ -84,6 +84,8 @@ Contrôle le son joué à l’appui sur le bouton du carillon.
 - **🗑️ Supprimer** : supprime le profil et ses fichiers (le carillon n’est pas modifié).
 - **📦 Importer / exporter** : exporte le profil sélectionné dans un seul fichier `.carillon`
   (JSON avec réglages + image/son en base64) et l’importe comme nouveau profil.
+- **Banque GIF** : dans *Préparer une image*, le panneau **Banque GIF** recherche/parcourt
+  les GIF tendances via Giphy (rating `g`) et charge le GIF choisi dans le même pipeline.
 - **Badge de statut** : compare le profil sélectionné à l’état live du carillon
   (**Synchronisé** / **Non synchronisé**). Le statut dépend de l’IPC ; en mode legacy il est
   indisponible.
