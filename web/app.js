@@ -1537,6 +1537,498 @@ async function extractGifFrames(gen, n){
   scheduleAnalyze();
 }
 
+function loadVideoFile(file){
+  return new Promise((resolve,reject)=>{
+    const url = URL.createObjectURL(file);
+    const el = document.createElement('video');
+    el.muted = true;
+    el.playsInline = true;
+    el.preload = 'auto';
+    el.src = url;
+    let settled = false;
+    const fail = ()=>{ if(settled) return; settled=true; URL.revokeObjectURL(url); reject(new Error('video')); };
+    el.onerror = fail;
+    el.onloadedmetadata = ()=>{
+      if(settled) return;
+      const start = ()=>{
+        settled = true;
+        resolve({
+          el, url, name: file.name,
+          width: el.videoWidth, height: el.videoHeight,
+          duration: Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 0,
+        });
+      };
+      if(el.readyState >= 2) start();
+      else {
+        el.onloadeddata = start;
+        setTimeout(start, 1500);
+      }
+    };
+    setTimeout(fail, 8000);
+  });
+}
+function seekVideo(video, t){
+  return new Promise((resolve)=>{
+    if(Math.abs(video.currentTime - t) < 0.001 && video.readyState >= 2){ resolve(); return; }
+    let done = false;
+    const finish = ()=>{ if(done) return; done=true; video.removeEventListener('seeked', finish); clearTimeout(timer); resolve(); };
+    const timer = setTimeout(finish, 1500);
+    video.addEventListener('seeked', finish, {once:true});
+    try{ video.currentTime = t; }catch(e){ finish(); }
+  });
+}
+function slugify(s){
+  let out='';
+  for(const c of s.toLowerCase()){
+    if(/[a-z0-9]/.test(c)) out+=c;
+    else if(!out.endsWith('_')) out+='_';
+  }
+  return out.replace(/^_+|_+$/g,'') || 'image';
+}
+
+function openImageTool(){
+  const p = currentProfile(); if(!p) return;
+  toolGen++;
+  toolAnalyzeToken++;
+  if(toolPreviewTimer){ clearInterval(toolPreviewTimer); toolPreviewTimer=null; }
+  if(toolAnalyzeTimer){ clearTimeout(toolAnalyzeTimer); toolAnalyzeTimer=null; }
+  toolImages.forEach(i=>{ if(i.url) URL.revokeObjectURL(i.url); });
+  if(toolVideo){ try{ toolVideo.el.pause(); }catch(e){} if(toolVideo.url) URL.revokeObjectURL(toolVideo.url); }
+  if(toolGif){ try{ toolGif.decoder.close(); }catch(e){} }
+  toolImages = [];
+  toolVideo = null;
+  toolGif = null;
+  toolFrames = [];
+  toolOut = {frames:[], blob:null, size:0, trimmed:0, sourceCount:0};
+  toolBusy = false;
+  toolAnalyzing = false;
+  toolDur = Math.min(10, Math.max(0.5, pending.durationMs || 3));
+  toolFit = 'contain';
+  toolBg = '#000000';
+  toolZoom = 1;
+  toolPanX = 0;
+  toolPanY = 0;
+  toolCurrent = 0;
+
+  openModal(`
+    <div class="modal-head">
+      <h3>${esc(t('dialog.tool.title'))}</h3>
+      <button class="modal-x" data-close>${icon('x')}</button>
+    </div>
+    <div class="modal-body">
+      <div class="constraints">
+        <span class="badge dim">${esc(t('tool.c.single'))}</span>
+        <span class="badge dim">${esc(t('tool.c.frame'))}</span>
+        <span class="badge dim">${esc(t('tool.c.size'))}</span>
+        <span class="badge dim">${esc(t('tool.c.frames',{n:UNIFI_IMG.MAX_FRAMES}))}</span>
+      </div>
+      <div class="tool-grid">
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div class="field">
+            <label>${esc(t('tool.sourceLabel'))}</label>
+            <button class="btn btn-primary" id="it-pick">${icon('upload')}${esc(t('tool.pick'))}</button>
+            <input type="file" id="it-files" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime,.mp4,.m4v,.webm,.mov" multiple hidden>
+            <button class="btn btn-sm" id="it-gif-toggle" type="button">${icon('image')}${esc(t('gif.button'))}</button>
+            <span class="hint" id="it-file-info">${esc(t('tool.sourceHint'))}</span>
+          </div>
+          <div id="it-gif-panel" style="display:none;border:1px solid var(--line);border-radius:12px;padding:10px;background:rgba(0,0,0,.18)">
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <input type="text" id="it-gif-q" placeholder="${esc(t('gif.placeholder'))}" style="flex:1;min-width:140px;background:#0a1220;border:1px solid var(--line-strong);border-radius:10px;padding:.5rem .6rem;color:var(--text)">
+              <button class="btn btn-sm" id="it-gif-search" type="button">${esc(t('gif.search'))}</button>
+              <button class="btn btn-sm" id="it-gif-trending" type="button">${esc(t('gif.trending'))}</button>
+            </div>
+            <div class="hint" id="it-gif-status" style="margin-top:6px"></div>
+            <div id="it-gif-grid" class="gif-grid"></div>
+            <div class="hint" style="margin-top:6px;opacity:.65">${esc(t('gif.attribution'))}</div>
+          </div>
+          <div class="field">
+            <label for="it-fit">${esc(t('tool.fitLabel'))}</label>
+            <select id="it-fit">
+              <option value="contain" selected>${esc(t('tool.fitContain'))}</option>
+              <option value="cover">${esc(t('tool.fitCover'))}</option>
+            </select>
+          </div>
+          <div class="field" id="it-split-field" style="display:none">
+            <label style="display:flex;align-items:center;gap:8px;font-size:.86rem;color:var(--text)">
+              <input type="checkbox" id="it-split" style="width:auto">
+              ${esc(t('tool.split'))}
+            </label>
+          </div>
+          <div class="field" id="it-frames-field" style="display:none">
+            <label for="it-frames" id="it-frames-label">${esc(t('tool.framesLabel'))}</label>
+            <input type="number" id="it-frames" min="1" max="${UNIFI_IMG.MAX_FRAMES}" value="1">
+            <span class="hint" id="it-frames-hint"></span>
+          </div>
+          <div class="field" id="it-bg-field">
+            <label for="it-bg">${esc(t('tool.bg'))}</label>
+            <input type="color" id="it-bg" value="#000000" style="width:70px;height:38px;background:none;border:none">
+          </div>
+          <div class="field">
+            <div class="slider-head"><label for="it-dur">${esc(t('tool.duration'))}</label><span id="it-dur-val">${toolDur.toFixed(1)} s</span></div>
+            <input type="range" id="it-dur" min="0.5" max="10" step="0.1" value="${Math.min(10,Math.max(0.5,toolDur))}">
+            <span class="hint" id="it-fps"></span>
+          </div>
+        </div>
+        <div class="preview-box">
+          <canvas id="it-preview" width="240" height="240"></canvas>
+          <div class="zoom-row">
+            <label for="it-zoom">${esc(t('tool.zoom'))}</label>
+            <input type="range" id="it-zoom" min="1" max="3" step="0.05" value="1">
+            <span id="it-zoom-val">1.0×</span>
+            <button class="btn-link" id="it-reset-view">${esc(t('tool.resetView'))}</button>
+          </div>
+          <div class="tool-summary" id="it-summary">${esc(t('tool.summaryPlaceholder'))}</div>
+          <div id="it-status" class="badge ok" style="display:none"></div>
+        </div>
+      </div>
+      <div class="note info">${t('tool.note',{name:esc(p.name)})}</div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close>${esc(t('common.cancel'))}</button>
+      <button class="btn btn-primary" id="it-use" disabled>${icon('check')}${esc(t('tool.use'))}</button>
+    </div>
+  `, true);
+
+  const filesInput = $('#it-files');
+  const framesInput = $('#it-frames');
+  const splitInput = $('#it-split');
+  $('#it-pick').onclick = ()=>filesInput.click();
+
+  const gifPanel = $('#it-gif-panel');
+  let gifSeq = 0;
+  const setGifStatus = (text, kind)=>{
+    const el = $('#it-gif-status'); if(!el) return;
+    el.textContent = text || '';
+    el.style.color = kind === 'warn' ? 'var(--warn)' : kind === 'ok' ? 'var(--ok)' : 'var(--text-dim)';
+  };
+  const loadGiphyGif = async (item, btn)=>{
+    btn.disabled = true;
+    setGifStatus(t('gif.downloading'), 'dim');
+    try{
+      const r = await fetch('/api/gifs/' + enc(item.id) + '/download');
+      if(!r.ok){
+        let data = null; try{ data = await r.json(); }catch(e){}
+        const err = new Error(data?.error || t('gif.error'));
+        err.key = data?.key; err.code = data?.code;
+        throw err;
+      }
+      const blob = await r.blob();
+      const file = new File([blob], item.id + '.gif', {type:'image/gif'});
+      try{
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        filesInput.files = dt.files;
+        filesInput.dispatchEvent(new Event('change'));
+      }catch(e){
+        throw new Error(t('gif.error'));
+      }
+      gifPanel.style.display = 'none';
+      setGifStatus('', 'dim');
+    }catch(e){
+      toast(humanErr(e), 'error');
+      setGifStatus(humanErr(e), 'warn');
+      btn.disabled = false;
+    }
+  };
+  const runGifSearch = async (q)=>{
+    if(!state.giphyEnabled){ setGifStatus(t('gif.noKey'), 'warn'); return; }
+    const seq = ++gifSeq;
+    const grid = $('#it-gif-grid');
+    grid.innerHTML = '';
+    setGifStatus(t('gif.loading'), 'dim');
+    try{
+      const res = await api('/api/gifs/search?q=' + enc(q || '') + '&lang=' + enc(lang));
+      if(seq !== gifSeq) return;
+      const results = res.results || [];
+      if(!results.length){ setGifStatus(t('gif.noResults'), 'dim'); return; }
+      setGifStatus(String(results.length), 'dim');
+      for(const item of results){
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'gif-item'; b.title = item.title || item.id || '';
+        const img = document.createElement('img');
+        img.loading = 'lazy'; img.alt = item.title || ''; img.src = item.preview;
+        b.appendChild(img);
+        b.onclick = ()=>loadGiphyGif(item, b);
+        grid.appendChild(b);
+      }
+    }catch(e){
+      if(seq !== gifSeq) return;
+      toast(humanErr(e), 'error');
+      setGifStatus(humanErr(e), 'warn');
+    }
+  };
+  $('#it-gif-toggle').onclick = ()=>{
+    const show = gifPanel.style.display === 'none';
+    gifPanel.style.display = show ? '' : 'none';
+    if(show){
+      if(!state.giphyEnabled) setGifStatus(t('gif.noKey'), 'warn');
+      else if(!$('#it-gif-grid').children.length) runGifSearch('');
+      $('#it-gif-q').focus();
+    }
+  };
+  $('#it-gif-search').onclick = ()=>runGifSearch($('#it-gif-q').value.trim());
+  $('#it-gif-trending').onclick = ()=>{ $('#it-gif-q').value = ''; runGifSearch(''); };
+  $('#it-gif-q').addEventListener('keydown', (e)=>{ if(e.key === 'Enter'){ e.preventDefault(); runGifSearch($('#it-gif-q').value.trim()); } });
+
+  const zoomInput = $('#it-zoom');
+  zoomInput.oninput = ()=>{
+    toolZoom = parseFloat(zoomInput.value) || 1;
+    $('#it-zoom-val').textContent = toolZoom.toFixed(1) + '×';
+    drawToolCurrent();
+    if(toolFrames.length) scheduleAnalyze();
+  };
+  $('#it-reset-view').onclick = ()=>{
+    toolZoom = 1; toolPanX = 0; toolPanY = 0;
+    zoomInput.value = '1'; $('#it-zoom-val').textContent = '1.0×';
+    drawToolCurrent();
+    if(toolFrames.length) scheduleAnalyze();
+  };
+  const pv = $('#it-preview');
+  let dragOn = false, dragX = 0, dragY = 0;
+  pv.onpointerdown = (e)=>{
+    if(!effectiveToolFrames().length) return;
+    dragOn = true; dragX = e.clientX; dragY = e.clientY;
+    try{ pv.setPointerCapture(e.pointerId); }catch(err){}
+    e.preventDefault();
+  };
+  pv.onpointermove = (e)=>{
+    if(!dragOn) return;
+    const r = pv.getBoundingClientRect();
+    toolPanX = Math.max(-1.5, Math.min(1.5, toolPanX + (e.clientX - dragX) / r.width));
+    toolPanY = Math.max(-1.5, Math.min(1.5, toolPanY + (e.clientY - dragY) / r.height));
+    dragX = e.clientX; dragY = e.clientY;
+    drawToolCurrent();
+  };
+  const endDrag = (e)=>{
+    if(!dragOn) return;
+    dragOn = false;
+    try{ pv.releasePointerCapture(e.pointerId); }catch(err){}
+    if(toolFrames.length) scheduleAnalyze();
+  };
+  pv.onpointerup = endDrag;
+  pv.onpointercancel = endDrag;
+
+  filesInput.onchange = async ()=>{
+    const files = [...filesInput.files];
+    filesInput.value = '';
+    if(!files.length) return;
+    const gen = ++toolGen;
+    toolAnalyzeToken++;
+    if(toolAnalyzeTimer){ clearTimeout(toolAnalyzeTimer); toolAnalyzeTimer=null; }
+    if(toolPreviewTimer){ clearInterval(toolPreviewTimer); toolPreviewTimer=null; }
+    toolImages.forEach(i=>{ if(i.url) URL.revokeObjectURL(i.url); });
+    if(toolVideo){ try{ toolVideo.el.pause(); }catch(e){} if(toolVideo.url) URL.revokeObjectURL(toolVideo.url); }
+    if(toolGif){ try{ toolGif.decoder.close(); }catch(e){} }
+    toolImages = [];
+    toolVideo = null;
+    toolGif = null;
+    toolFrames = [];
+    toolZoom = 1; toolPanX = 0; toolPanY = 0;
+    if($('#it-zoom')){ $('#it-zoom').value = '1'; $('#it-zoom-val').textContent = '1.0×'; }
+    toolOut = {frames:[], blob:null, size:0, trimmed:0, sourceCount:0};
+    toolBusy = false;
+    toolAnalyzing = false;
+    toolCurrent = 0;
+    $('#it-use').disabled = true;
+    $('#it-split-field').style.display = 'none';
+    $('#it-frames-field').style.display = 'none';
+    $('#it-summary').textContent = t('tool.loading');
+    setToolStatus('dim',t('tool.loading'));
+
+    if(files.length === 1 && isGifFile(files[0])){
+      const handled = await loadGifFile(files[0], gen);
+      if(handled) return;
+    }
+    if(files.length === 1 && isVideoFile(files[0])){
+      try{
+        toolVideo = await loadVideoFile(files[0]);
+      }catch(e){
+        if(gen===toolGen){ toast(t('tool.videoError'),'error'); $('#it-summary').textContent=t('tool.videoUnreadable'); setToolStatus('warn',t('tool.videoUnreadable')); }
+        return;
+      }
+      if(gen!==toolGen) return;
+      $('#it-file-info').textContent = toolVideo.duration > 0
+        ? t('tool.fileInfoVideo',{name:toolVideo.name,w:toolVideo.width,h:toolVideo.height,dur:toolVideo.duration.toFixed(1)})
+        : t('tool.fileInfoImage',{name:toolVideo.name,w:toolVideo.width,h:toolVideo.height});
+      if(toolVideo.duration > 0){
+        toolDur = Math.min(10, Math.max(0.5, Math.round(toolVideo.duration * 10) / 10));
+        const ds = $('#it-dur');
+        if(ds) ds.value = Math.min(10, Math.max(0.5, toolDur));
+        const dl = $('#it-dur-val');
+        if(dl) dl.textContent = toolDur.toFixed(1) + ' s';
+      }
+      const suggested = toolVideo.duration > 0
+        ? Math.max(1, Math.min(UNIFI_IMG.DEFAULT_MAX_FRAMES, Math.max(4, Math.round(toolVideo.duration * UNIFI_IMG.DEFAULT_FPS))))
+        : Math.min(UNIFI_IMG.DEFAULT_MAX_FRAMES, 12);
+      $('#it-frames-field').style.display = '';
+      $('#it-frames-label').textContent = t('tool.framesExtract');
+      $('#it-frames-hint').textContent = t('tool.framesHintVideo',{n:suggested,fps:UNIFI_IMG.DEFAULT_FPS});
+      framesInput.max = UNIFI_IMG.MAX_FRAMES;
+      framesInput.disabled = false;
+      framesInput.value = suggested;
+      await extractVideoFrames(gen);
+      return;
+    }
+
+    if(files.some(isVideoFile)){
+      toast(t('tool.videoOnly'),'error');
+      $('#it-summary').textContent = t('tool.choosePrompt');
+      setToolStatus('dim','');
+      return;
+    }
+
+    try{
+      for(const f of files){
+        const loaded = await loadImageFile(f);
+        if(gen!==toolGen){ URL.revokeObjectURL(loaded.url); return; }
+        toolImages.push(loaded);
+      }
+    }catch(e){
+      if(gen===toolGen){ toast(t('tool.imageError'),'error'); $('#it-summary').textContent=t('tool.imageUnreadable'); setToolStatus('warn',t('tool.imageUnreadable')); }
+      return;
+    }
+    if(gen!==toolGen) return;
+
+    if(toolImages.length > UNIFI_IMG.MAX_FRAMES){
+      toast(t('tool.maxImages',{n:UNIFI_IMG.MAX_FRAMES}),'info');
+      toolImages = toolImages.slice(0, UNIFI_IMG.MAX_FRAMES);
+    }
+
+    if(toolImages.length === 1){
+      const im = toolImages[0];
+      $('#it-frames-label').textContent = t('tool.framesLabel');
+      const compatible = im.height === 240 && im.width >= 240 && im.width % 240 === 0;
+      const autoFrames = compatible ? im.width/240 : 1;
+      $('#it-file-info').textContent = t('tool.fileInfoImage',{name:im.name,w:im.width,h:im.height});
+      $('#it-split-field').style.display = '';
+      splitInput.checked = compatible;
+      framesInput.max = UNIFI_IMG.MAX_FRAMES;
+      framesInput.disabled = !compatible;
+      framesInput.value = Math.min(UNIFI_IMG.MAX_FRAMES, autoFrames);
+      $('#it-frames-field').style.display = '';
+      updateImageFramesHint();
+      rebuildToolFrames();
+    } else if(toolImages.length > 1){
+      $('#it-file-info').textContent = `${toolImages.length} ${t('common.images')} — ${t('tool.hintMulti')}`;
+      $('#it-frames-field').style.display = 'none';
+      rebuildToolFrames();
+    }
+  };
+
+  splitInput.onchange = ()=>{
+    const im = toolImages[0]; if(!im) return;
+    if(splitInput.checked){
+      framesInput.disabled = false;
+      let cur = parseInt(framesInput.value,10);
+      if(!Number.isFinite(cur) || cur < 2){
+        cur = (im.height === 240 && im.width >= 240 && im.width % 240 === 0)
+          ? im.width/240
+          : Math.max(2, Math.round(im.width / Math.max(1, im.height)));
+      }
+      framesInput.value = Math.min(UNIFI_IMG.MAX_FRAMES, cur);
+    } else {
+      framesInput.disabled = true;
+      framesInput.value = 1;
+    }
+    updateImageFramesHint();
+    rebuildToolFrames();
+  };
+  framesInput.oninput = ()=>{
+    if(toolVideo) scheduleVideoExtract();
+    else if(toolGif) scheduleGifExtract();
+    else rebuildToolFrames();
+  };
+  $('#it-fit').onchange = (e)=>{
+    toolFit = e.target.value;
+    $('#it-bg-field').style.display = toolFit==='contain' ? '' : 'none';
+    drawToolCurrent();
+    if(toolFrames.length) scheduleAnalyze();
+  };
+  $('#it-bg').oninput = (e)=>{ toolBg = e.target.value; drawToolCurrent(); if(toolFrames.length) scheduleAnalyze(); };
+  $('#it-dur').oninput = (e)=>{
+    toolDur = parseFloat(e.target.value) || 3;
+    $('#it-dur-val').textContent = toolDur.toFixed(1)+' s';
+    updateToolSummary();
+    startToolPreview();
+  };
+  $('#it-use').onclick = useToolResult;
+}
+
+function setToolStatus(cls, text){
+  const el = $('#it-status');
+  if(!el) return;
+  if(!text){ el.style.display='none'; el.textContent=''; return; }
+  el.style.display='';
+  el.className = 'badge '+cls;
+  el.textContent = text;
+}
+
+function updateImageFramesHint(){
+  const hint = $('#it-frames-hint');
+  if(!hint) return;
+  const split = $('#it-split') && $('#it-split').checked;
+  const n = Math.max(1, parseInt($('#it-frames').value,10) || 1);
+  if(toolImages.length > 1){
+    hint.textContent = t('tool.hintMulti');
+  } else if(split){
+    hint.textContent = t('tool.hintSplit',{n:n});
+  } else {
+    hint.textContent = t('tool.hintStill');
+  }
+}
+
+let toolVideoDebounce = null;
+function scheduleVideoExtract(){
+  if(toolVideoDebounce) clearTimeout(toolVideoDebounce);
+  toolVideoDebounce = setTimeout(()=>{
+    toolVideoDebounce = null;
+    if(toolVideo) extractVideoFrames(toolGen);
+  }, 350);
+}
+
+async function extractVideoFrames(gen){
+  if(!toolVideo) return;
+  toolBusy = true;
+  toolAnalyzing = false;
+  toolAnalyzeToken++;
+  if(toolAnalyzeTimer){ clearTimeout(toolAnalyzeTimer); toolAnalyzeTimer=null; }
+  toolFrames = [];
+  toolOut = {frames:[], blob:null, size:0, trimmed:0, sourceCount:0};
+  if(toolPreviewTimer){ clearInterval(toolPreviewTimer); toolPreviewTimer=null; }
+  const useBtn = $('#it-use'); if(useBtn) useBtn.disabled = true;
+  const summary = $('#it-summary'); if(summary) summary.textContent = t('tool.extracting');
+  const fpsEl = $('#it-fps'); if(fpsEl) fpsEl.textContent = '';
+  setToolStatus('dim',t('tool.extractingShort'));
+  const framesInput = $('#it-frames');
+  let n = parseInt(framesInput.value,10);
+  if(!Number.isFinite(n) || n < 1) n = 1;
+  n = Math.min(UNIFI_IMG.MAX_FRAMES, n);
+  framesInput.value = n;
+
+  const v = toolVideo;
+  const frames = [];
+  for(let i=0;i<n;i++){
+    if(gen!==toolGen) return;
+    const seekTime = v.duration > 0
+      ? Math.min(Math.max(0, v.duration - 0.02), ((i + 0.5) / n) * v.duration)
+      : 0;
+    await seekVideo(v.el, seekTime);
+    if(gen!==toolGen) return;
+    const w = v.width || v.el.videoWidth || 240;
+    const h = v.height || v.el.videoHeight || 240;
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    try{ ctx.drawImage(v.el, 0, 0, w, h); }catch(e){}
+    frames.push({img:c, sx:0, sy:0, sw:w, sh:h});
+  }
+  if(gen!==toolGen) return;
+  toolFrames = frames;
+  toolCurrent = 0;
+  toolBusy = false;
+  scheduleAnalyze();
+}
+
 function rebuildToolFrames(){
   if(toolVideo){ updateToolSummary(); return; }
   toolFrames = [];
