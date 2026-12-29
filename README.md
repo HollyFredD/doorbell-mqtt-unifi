@@ -1,6 +1,6 @@
 # Doorbell MQTT UniFi
 
-![CI](https://github.com/ChrisHansenTech/doorbell-mqtt-unifi/actions/workflows/ci.yml/badge.svg?branch=dev)
+![CI](https://github.com/ChrisHansenTech/doorbell-mqtt-unifi/actions/workflows/ci.yml/badge.svg?branch=main)
 ![Release](https://github.com/ChrisHansenTech/doorbell-mqtt-unifi/actions/workflows/release.yml/badge.svg)
 ![Version](https://img.shields.io/github/v/release/ChrisHansenTech/doorbell-mqtt-unifi)
 ![License](https://img.shields.io/github/license/ChrisHansenTech/doorbell-mqtt-unifi)
