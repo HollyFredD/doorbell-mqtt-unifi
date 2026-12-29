@@ -314,6 +314,9 @@ The interface is a single simple page:
 - **Sonnerie** — preview the sound, upload an OGG/WAV file and adjust the volume.
 - **Enregistrer** saves the profile locally; **Synchroniser avec le carillon** saves
   and applies it to the doorbell.
+- **📦 Importer / exporter** — export a profile as a single `.carillon` file (JSON with
+  `profile.json` settings plus base64-encoded image and sound), and import it back as a
+  new profile.
 - **⚙️ Réglages** — essential MQTT settings, doorbell address, recovery code (saved to
   `/config/secrets.env`) and apply method. Configuration changes require a container
   restart (Docker environment variables still take precedence).
