@@ -302,17 +302,20 @@ Then open `http://<docker-host>:8080`.
 
 ### What you can do
 
-- **Accueil** — status snapshot (last applied profile, apply method), quick actions
-  (reapply, validate, test config, download assets, **Synchroniser** — pulls the
-  doorbell's live configuration into the last applied profile).
-- **Profils** — create profiles, upload the welcome **image** (PNG) and the **ring sound**
-  (OGG/WAV), tune playback (loop, duration, count, volume, repetitions) with live
-  preview, apply straight to the doorbell, or **pull** the doorbell's current profile
-  back into a profile (with a per-profile **En sync / Différences** status badge).
-- **Sons** — manage ad-hoc SFX: default volume, play/pause individual sounds and
-  upload files to the sounds library.
-- **Configuration** — friendly editors for MQTT, SSH, UniFi apply method, presets and
-  SFX presets. Changes are written to `config.json` and require a container restart.
+The interface is a single simple page:
+
+- **Profile bar** — pick a profile, create one (+), delete it, and see whether it is
+  **Synchronisé** with the doorbell or **Non synchronisé**.
+- **Image de l’écran** — preview the animation, upload a compatible PNG sprite sheet
+  (240×N px), adjust the display duration, or use **Préparer une image**: crop/resize
+  any image to 240×240, split or combine frames, preview the animation and generate a
+  ready-to-use PNG strip.
+- **Sonnerie** — preview the sound, upload an OGG/WAV file and adjust the volume.
+- **Enregistrer** saves the profile locally; **Synchroniser avec le carillon** saves
+  and applies it to the doorbell.
+- **⚙️ Réglages** — essential MQTT settings, doorbell address, recovery code (saved to
+  `/config/secrets.env`) and apply method. Configuration changes require a container
+  restart (Docker environment variables still take precedence).
 
 Doorbell actions triggered from the web UI go through the same engine as Home Assistant
 and stay in sync (status/errors are still published over MQTT).
