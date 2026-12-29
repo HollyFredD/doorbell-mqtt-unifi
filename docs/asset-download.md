@@ -1,125 +1,49 @@
-# Asset Download
+# Reading from the doorbell & asset snapshots
 
-The Asset Download feature captures the currently active animation and sound from the doorbell and converts them into a reusable profile directory.
+**English** | [Français](asset-download.fr.md)
 
-This allows you to:
+## Read the doorbell's current setup into a new profile
 
-1. Configure animation and sound in the UniFi Protect app    
-2. Apply the configuration
-3. Trigger an asset download
-4. Reuse the generated profile with this service
+In the web interface, the **⬇️ button** (next to `+`) reads the **live** configuration from
+the UniFi G4 Doorbell Pro and creates a **new profile** containing it.
 
-# How UniFi Protect Processes Uploaded Media
+How it works:
 
-When media is uploaded in the UniFi Protect app:
+1. The live configuration is read over IPC (`ubnt_ipc_cli`) — the same source used for the
+   sync status badge, not the persistent `.conf` files.
+2. The active `WELCOME` animation and `RING_BUTTON_PRESSED` sound are mapped into a profile.
+3. The referenced assets are downloaded over SSH:
+   - animation: `/etc/persistent/lcm/animation/<file>.anim` → `<profile>/<file>`
+   - sound: `/etc/persistent/sounds/<file>` → `<profile>/<file>`
+4. `profile.json` and assets are written in the new profile folder.
 
-- JPEG, PNG, and GIF animations are converted internally to a **PNG sprite sheet**    
-- GIF animations are flattened into a PNG with frame metadata
-- MP3 or recorded audio is converted to an **OGG file**
+The new profile appears in the selector and its badge shows **Synced** because it matches the
+doorbell. IPC apply method is required; in legacy mode the feature is unavailable.
 
-The doorbell stores only the firmware-converted versions.  
-The Asset Download feature retrieves those converted assets.
+## How UniFi Protect stores uploaded media
 
-# Download Directory Structure
+When media is configured in the UniFi Protect app:
 
-Completed downloads are saved to:
+- JPEG/PNG/GIF animations are converted internally into a **PNG sprite sheet**
+- MP3 or recorded audio is converted into an **OGG file**
 
-```
-/profiles/downloads/YYYYMMDD_HHMMSS
-```
+The doorbell only stores the firmware-converted versions; the service downloads those.
 
-Example:
+## Profile packages (`.carillon`)
 
-```
-/profiles/downloads/20260218_214530
-```
+The **📦 Import / export** button lets you:
 
-The timestamp:
+- **Export** the selected profile as a single `<profile>.carillon` file (JSON containing
+  `profile.json` settings + base64-encoded image and sound).
+- **Import** a `.carillon` file as a **new profile** (name chosen at import). Format, file
+  names, size (≤ 1 MiB per asset), magic bytes and profile/asset consistency are validated.
 
-- Is generated at download time
-- Uses **UTC**
-- Ensures each download is uniquely versioned
+This is the simplest way to back up or share a complete profile (image + ringtone + volume
+and animation settings).
 
-Each completed directory contains:
+## Legacy asset download endpoint
 
-- `profile.json`    
-- The extracted animation PNG
-- The extracted OGG sound file
-- The original doorbell configuration `.conf` files (reference only)
-
-# Included `.conf` Files
-
-The download includes the doorbell’s original configuration files `ubnt_lcm_gui.conf` and `ubnt_leds_sounds.conf`.
-
-These are provided for:
-
-- Reference
-- Inspection
-- Troubleshooting
-- Understanding how the firmware structured the configuration
-
-They are **not required** to use the generated profile.
-
-The service only depends on:
-
-- `profile.json`    
-- The referenced animation file
-- The referenced sound file
-
-The `.conf` files are informational and can be removed if not needed.
-
-# Partial Downloads
-
-If a download fails before completion, the partially retrieved assets are saved to:
-
-```
-/profiles/partial/YYYYMMDD_HHMMSS
-```
-
-This ensures:
-
-- Completed profiles are never corrupted
-- Incomplete transfers can be inspected
-- Troubleshooting is possible without data loss
-
-Partial downloads are not automatically converted into active profiles.
-
-# Using a Downloaded Profile
-
-After a successful download:
-
-1. Review the generated directory under `/profiles/downloads/`.
-2. Optionally rename or move it to a permanent location, for example:
-
-```
-/profiles/party_time/
-```
-
-3. Add the directory to the `presets` section in `config.json`:
-
-```json
-{
-  "name": "Party Time",
-  "directory": "party_time"
-}
-```
-
-4. Restart the service to load the updated preset list.
-
-The profile can now be selected and applied like any other preset.
-
-# Design Intent
-
-The Asset Download feature is designed to:
-
-- Preserve firmware-generated configuration
-- Standardize assets into service-compatible format
-- Allow easy migration from Protect-managed customization
-- Provide a safe, versioned workflow
-
-Each download is timestamped and isolated to prevent accidental overwrites.
-
-> **Prefer in-place sync?** For wiring a downloaded configuration into an existing
-> named profile (overwriting it, with `profile.json.bak` kept), use the **Récupérer**
-> action from the Profils tab instead — it reads the doorbell's live state over IPC.
-> See `profiles.md` → *Synchronisation*.
+The old snapshot action (download assets into `/profiles/downloads/YYYYMMDD_HHMMSS`, or
+`/profiles/partial/...` on failure, with the `.conf` files for reference) is still available
+via `POST /api/actions/download` for troubleshooting. Normal use should prefer **Read from
+doorbell** (creates a ready-to-use profile) or **Export** (`.carillon` package).

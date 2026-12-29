@@ -1,232 +1,95 @@
 # Profiles
 
-Profiles define the animation and sound assets that are uploaded to the UniFi G4 Doorbell Pro.
+**English** | [Français](profiles.fr.md)
 
-Each profile is a directory containing a `profile.json` file and the associated media assets.
+A **profile** is a self-contained bundle: a welcome animation, a ringtone and their settings
+(display duration, frame count, volume, loop). Profiles live under `/profiles/<name>/` and
+are managed from the web interface.
 
-Profiles live under:
+# Folder contents
 
 ```
-/profiles/<profile-directory>/
+/profiles/<name>/
+  profile.json
+  <animation>.png
+  <ringtone>.ogg | .wav
 ```
 
-The `<profile-directory>` must match the `directory` value configured in `config.json` under the `presets` section.
-
-# Required Files
-
-Each profile directory must contain:
-
-- `profile.json`    
-- One animation file (`.png`)
-- One sound file (`.ogg` or `.wav`)
-
-The filenames referenced in `profile.json` must exactly match the files present in the profile directory.
+The filenames referenced in `profile.json` must exactly match the files in the folder.
 
 # Example `profile.json`
 
 ```json
 {
-    "schemaVersion": 1,
-    "welcome": {
-        "enabled": true,
-        "file": "christmas.png",
-        "count": 57,
-        "durationMs": 3240,
-        "loop": true,
-        "guiId": "WELCOME"
-    },
-    "ringButton": {
-        "enabled": true,
-        "file": "christmas.ogg",
-        "repeatTimes": 1,
-        "volume": 100,
-        "soundStateName": "RING_BUTTON_PRESSED"
-    }
+  "schemaVersion": 1,
+  "welcome": {
+    "enabled": true,
+    "file": "christmas.png",
+    "count": 57,
+    "durationMs": 3240,
+    "loop": true,
+    "guiId": "WELCOME"
+  },
+  "ringButton": {
+    "enabled": true,
+    "file": "christmas.ogg",
+    "repeatTimes": 1,
+    "volume": 100,
+    "soundStateName": "RING_BUTTON_PRESSED"
+  }
 }
 ```
 
-# Schema
+# Welcome animation
 
-## schemaVersion
+Controls the animation shown on the doorbell screen.
 
-Current version: `1`
+## Constraints (UniFi G4 Doorbell Pro)
 
-Used to support future profile format changes. Profiles must match the supported schema version.
+- **Horizontal PNG sprite sheet** (one row): each frame is **240 × 240 px**, so the image is
+  `(240 × frame_count) × 240 px`.
+- **File size ≤ 1,048,576 bytes (1 MiB)** (firmware `whitelist.cfg` limit).
+- `welcome.count` must match the number of frames encoded in the image.
+- `welcome.durationMs` is the **total** duration (distributed evenly across frames).
+- `welcome.loop`: `true` loops continuously, `false` plays once.
+- `welcome.guiId` must be `WELCOME`.
 
-# Welcome Animation
+The web tool **Prepare an image** enforces all of this automatically: rescaling/cropping to
+240×240 per frame, frame extraction from video, preview, and automatic frame reduction
+(uniformly dropping extra frames) to stay under 1 MiB (max 60 frames).
 
-Controls the animation shown on the doorbell display.
-
-## welcome.enabled
-
-- `true` → Upload and activate the custom animation.
-- `false` → Remove the custom animation entry from the doorbell configuration.
-
-When disabled, the doorbell falls back to its firmware default behavior.
-
-## welcome.file
-
-Name of the animation file in the profile directory.
-
-Must be a `.png` file.
-
-The PNG must be formatted correctly for the doorbell: a **horizontal sprite sheet**
-(one row) where each frame is **240×240 px**, so the image is
-`(240 × frame_count) × 240 px`. The file size must be **1,048,576 bytes (1 MiB) or
-less** (doorbell `whitelist.cfg` / upload limit).
-
-## welcome.count
-
-Number of frames in the animation.
-
-This must match the number of frames encoded in the PNG sprite sheet.
-
-Incorrect values may result in playback glitches. The web image tool caps at
-60 frames and automatically reduces the number of frames (uniformly dropping extra
-frames) when the generated PNG would exceed 1 MiB.
-
-## welcome.durationMs
-
-Total animation duration in milliseconds (not per-frame).
-
-The device distributes this time evenly across all frames.
-
-Example:
-
-- `3240` with 57 frames ≈ 17.6 FPS  
-- `1900` with 57 frames ≈ 30 FPS  
-
-To calculate a target frame rate:
-
-totalDurationMs = (frameCount ÷ targetFPS) × 1000
-
-Lower values increase animation speed.
-
-## welcome.loop
-
-- `true` → Animation loops continuously.    
-- `false` → Animation plays once.
-
-## welcome.guiId
-
-GUI identifier used internally by the doorbell firmware.
-
-This needs to be `WELCOME`
-
-# Ring Button Sound
+# Ringtone
 
 Controls the sound played when the doorbell button is pressed.
 
-## ringButton.enabled
+- `ringButton.file`: `.ogg` (recommended) or `.wav`, ≤ 1 MiB.
+- `ringButton.enabled`: `true` uploads and activates the sound; `false` leaves the doorbell
+  sound untouched (it does **not** restore a firmware default; UniFi Protect does not expose
+  one).
+- `ringButton.repeatTimes`: number of repeats (`1` = once, `2` = twice…).
+- `ringButton.volume`: 1–100 (the service's **global** volume overrides it when set).
+- `ringButton.soundStateName` must be `RING_BUTTON_PRESSED`.
 
-- `true` → Upload and activate custom ring sound.
-- `false` → No sound configuration is modified.
+# Managing profiles in the web UI
 
-Important:  
-Disabling this does **not** restore a firmware default sound. The previously configured sound remains active.
+- **`+`**: create a profile (name chosen by you).
+- **⬇️ Read doorbell settings**: read the doorbell's live image and ringtone into a **new
+  profile** (IPC mode only). The service uses `ubnt_ipc_cli` live state, not `.conf` files.
+- **✏️ Rename**: rename the profile folder and its displayed name.
+- **🗑️ Delete**: remove the profile and its files (the doorbell is not changed).
+- **📦 Import / export**: export the selected profile as a single `.carillon` file (JSON with
+  settings + base64 image/sound) and import it as a new profile.
+- **Sync status badge**: compares the selected profile with the doorbell's live state
+  (**Synced** / **Not synced**). Status/Toggle check is IPC-only; in legacy mode the status is
+  unavailable.
+- **Save** stores the profile locally; **Sync with doorbell** saves and applies it.
 
-UniFi Protect does not expose a true firmware default ring sound state.
+Limitations of reading from the doorbell: IPC apply method only; the live configuration is
+read as-is (a disabled slot comes back disabled with no file); old unreferenced asset files
+are left in place.
 
-## ringButton.file
+# Validation rules
 
-Name of the audio file in the profile directory.
-
-Supported formats:
-
-- `.ogg` (recommended)    
-- `.wav`
-
-## ringButton.repeatTimes
-
-Number of times the sound should repeat when triggered.
-
-Example:
-
-- `1` = play once    
-- `2` = play twice
-
-## ringButton.volume
-
-Playback volume percentage.
-
-Range:
-
-- `1–100`
-    
-Actual perceived volume depends on doorbell hardware and firmware behavior.
-
-## ringButton.soundStateName
-
-Internal firmware state name for the sound trigger.
-
-Must be set to `RING_BUTTON_PRESSED`
-
-# Validation Rules
-
-- `profile.json` must exist.
-- All referenced files must exist in the same profile directory.
-- Duplicate preset names are not allowed (enforced at config level).
-- Missing required fields may cause profile load or upload failure.
-
-# Synchronisation (Récupérer depuis la sonnette)
-
-Applying a profile is a one-way **push** (local → doorbell). Since this release, the
-service also supports the reverse direction: **pulling** the profile that is currently
-configured on the doorbell back into a local profile directory, so both sides can be
-kept in sync.
-
-## How a pull works
-
-When a pull runs for a named profile (e.g. `halloween`):
-
-1. The doorbell's **live** configuration is read over IPC
-   (`customAnimations` + `customSounds`), the same source used by *Validate profile* —
-   not the persistent `.conf` files.
-2. The `WELCOME` animation and `RING_BUTTON_PRESSED` sound are mapped into a local
-   `Profile`.
-3. The referenced asset files are downloaded:
-   - animation → `/etc/persistent/lcm/animation/<file>.anim` → `<profile>/<file>`
-   - sound → `/etc/persistent/sounds/<file>` → `<profile>/<file>`
-4. `profile.json` is rewritten and the assets are placed in the profile directory.
-
-Before being overwritten, the previous `profile.json` is kept as `profile.json.bak`
-in the same directory as a safety net.
-
-## Where a pull is available
-
-- **Web interface (Profils)** — each profile card shows a sync status badge and a
-  **Récupérer** button that pulls the doorbell's current state into that profile.
-- **Web interface (Accueil)** — **Synchroniser** pulls into the last applied profile.
-- **Home Assistant** — the **Sync from doorbell** button (`cmd/sync_profile`) pulls
-  into the last applied profile.
-
-## Status badges
-
-After a pull/apply, the web interface compares each local profile against the
-doorbell's live state and shows one of:
-
-| Badge          | Meaning                                                    |
-|----------------|------------------------------------------------------------|
-| **En sync**    | The local profile matches the doorbell's live state.       |
-| **Différences**| The doorbell differs — use **Récupérer** or **Appliquer** to align them. |
-
-## Limitations
-
-- **IPC apply method only.** Like *Validate profile*, the pull and the status
-  comparison depend on `ubnt_ipc_cli` and are unavailable when `apply_method` is
-  `legacy`. Legacy users can still capture a snapshot with the **Télécharger**
-  action (see `asset-download.md`).
-- The live configuration is read as-is: a profile slot disabled on the doorbell
-  will come back disabled (with no file), and vice-versa.
-- Old asset files that are no longer referenced by the pulled profile are left in
-  place; they are harmless and can be removed manually.
-
-# Design Philosophy
-
-Profiles are intentionally:
-
-- Self-contained
-- Portable
-- Versioned
-
-You can copy a profile directory between systems without modifying the main configuration.
+- `profile.json` must exist and be valid JSON.
+- Referenced files must exist in the same profile folder and pass format/size checks.
+- Duplicate profile names are not allowed (folders are slugified).

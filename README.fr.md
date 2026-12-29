@@ -69,7 +69,7 @@ La configuration peut aussi se faire de manière interactive dans le conteneur (
 docker exec -it doorbell-mqtt-unifi config
 ```
 
-Variables d’environnement utiles : `MQTT_PORT` (1883), `MQTT_PREFIX`, `MQTT_INSTANCE`, `SSH_HOST`, `SSH_PORT`, `UNIF_APPLY_METHOD` (`ipc`/`legacy`). Référence complète : [docs/configuration.md](docs/configuration.md).
+Variables d’environnement utiles : `MQTT_PORT` (1883), `MQTT_PREFIX`, `MQTT_INSTANCE`, `SSH_HOST`, `SSH_PORT`, `UNIF_APPLY_METHOD` (`ipc`/`legacy`). Référence complète : [docs/configuration.md](docs/configuration.fr.md).
 
 ### Où trouver le code de récupération UniFi
 
@@ -119,7 +119,7 @@ actions:
       value: 70
 ```
 
-La liste des profils dans HA est republiée automatiquement quand un profil est créé, renommé, supprimé ou importé. Voir [docs/home-assistant.md](docs/home-assistant.md).
+La liste des profils dans HA est republiée automatiquement quand un profil est créé, renommé, supprimé ou importé. Voir [docs/home-assistant.md](docs/home-assistant.fr.md).
 
 ## Profils et paquets
 
@@ -129,16 +129,17 @@ Un profil est un dossier dans `/profiles/<nom>/` :
 - une planche PNG (`240×240` par frame, horizontale, ≤ 1 Mo)
 - une sonnerie OGG ou WAV (≤ 1 Mo)
 
-Utilisez **📦 Importer / exporter** dans l’interface web pour télécharger le profil courant dans un seul fichier **`.carillon`** ou en importer un comme nouveau profil. Détails : [docs/profiles.md](docs/profiles.md).
+Utilisez **📦 Importer / exporter** dans l’interface web pour télécharger le profil courant dans un seul fichier **`.carillon`** ou en importer un comme nouveau profil. Détails : [docs/profiles.md](docs/profiles.fr.md).
 
 ![Importer / exporter](docs/images/package-fr.png)
 
 ## Pour aller plus loin
 
-- [Référence de configuration](docs/configuration.md)
-- [Profils et contraintes d’image](docs/profiles.md)
-- [Intégration Home Assistant](docs/home-assistant.md)
-- [Prise en main / dépannage](docs/getting-started.md)
+- [Référence de configuration](docs/configuration.fr.md)
+- [Profils et contraintes d’image](docs/profiles.fr.md)
+- [Intégration Home Assistant](docs/home-assistant.fr.md)
+- [Prise en main / dépannage](docs/getting-started.fr.md)
+- [Lecture carillon & paquets](docs/asset-download.fr.md)
 
 ## Licence
 

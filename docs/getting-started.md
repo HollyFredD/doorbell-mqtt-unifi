@@ -1,27 +1,29 @@
 # Getting Started
 
-This guide walks through deploying Unifi G4 Doorbell manager using Docker.
+**English** | [Français](getting-started.fr.md)
+
+This guide deploys **Unifi G4 Doorbell manager** with Docker.
 
 ## Requirements
 
-- Home Assistant with MQTT integration enabled
-- MQTT broker (Mosquitto or equivalent)
-- UniFi Protect G4 Doorbell Pro
-- SSH enabled for the doorbell
+- UniFi Protect **G4 Doorbell Pro**
 - The doorbell's **UniFi Protect Recovery Code**
+- An MQTT broker (Mosquitto or equivalent)
+- Home Assistant with the MQTT integration (optional but recommended)
 
 ### Where to find the UniFi Protect Recovery Code
 
-The service connects to the doorbell over SSH as user `ubnt`; its password is the doorbell's **Recovery Code** (not your Ubiquiti account password).
+The service connects to the doorbell over SSH as user `ubnt`; its password is the doorbell's
+**Recovery Code** (not your Ubiquiti account password).
 
 1. Open **UniFi Protect** (web or mobile) and select your **G4 Doorbell Pro**.
 2. Open the doorbell's **Settings** (gear icon).
 3. Go to **Manual Recovery** (on some Protect versions: **Settings → System → Advanced**).
-4. Copy the **Recovery Code** and use it as `UNIFI_PROTECT_RECOVERY_CODE` (or in the web UI **⚙ Settings → Recovery code**).
+4. Copy the **Recovery Code**.
 
 ---
 
-## Step 1: Run the Container
+## Step 1: Run the container
 
 ```bash
 docker run -d \
@@ -35,33 +37,55 @@ docker run -d \
   ghcr.io/hollyfredd/doorbell-mqtt-unifi:latest
 ```
 
+Or use the `docker-compose.yml` example from the [README](../README.md#quick-start-docker).
+
 ---
 
 ## Step 2: Configure
 
-Until `mqtt.host`, `ssh.host` and the recovery code are set (in `config.json`, or with `-e`),
-the container waits and logs `Waiting for configuration`.
+Until `mqtt.host`, `ssh.host` and the recovery code are set, the container waits and logs
+`Waiting for configuration`.
 
-Run the interactive setup:
+Either:
+
+- run the interactive setup:
 
 ```bash
 docker exec -it doorbell-mqtt-unifi config
 ```
 
-It asks for the MQTT broker, the doorbell address, the recovery code and the apply method.
-Values already in `config.json` are shown and kept when you press Enter, and values set
-with environment variables are skipped. The recovery code is saved in `/config/secrets.env`.
+- or open the web UI on `http://<docker-host>:8080`, click **⚙ Settings** and fill in the
+  MQTT broker, doorbell address and recovery code.
 
-The service starts as soon as the configuration is complete. If it was already running, restart it:
+The recovery code is saved in `/config/secrets.env` (mode `0600`), unless it is provided
+through the container environment.
+
+If the service was already running, restart the container after configuration:
 
 ```bash
 docker restart doorbell-mqtt-unifi
 ```
 
-You can also edit `/path/to/doorbell-mqtt-unifi/config/config.json` by hand, then restart the container.
+---
+
+## Step 3: Use the web interface
+
+1. Open `http://<docker-host>:8080`.
+2. Pick or create a profile (top bar, `+` button).
+3. Choose the image (or **Prepare an image** from an image / video) and the ringtone,
+   adjust display time and volume.
+4. Click **Sync with doorbell**.
+
+The badge shows whether the profile is **Synced** with the doorbell.
 
 ---
 
-## Step 3: Verify in Home Assistant
+## Step 4: Verify in Home Assistant
 
-After restart, the device and entities should appear automatically via MQTT discovery.
+After restart, the device **Unifi G4 Doorbell manager** appears automatically via MQTT
+Discovery with two controls:
+
+- **Profil** (`select`) — choose a profile, applied immediately
+- **Volume sonnerie** (`number`) — global ringtone volume
+
+See [Home Assistant](home-assistant.md) for details and automation examples.

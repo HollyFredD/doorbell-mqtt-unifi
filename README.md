@@ -139,6 +139,7 @@ Use **📦 Import / export** in the web UI to download the current profile as a 
 - [Profiles & image constraints](docs/profiles.md)
 - [Home Assistant integration](docs/home-assistant.md)
 - [Getting started / troubleshooting](docs/getting-started.md)
+- [Reading from doorbell & packages](docs/asset-download.md)
 
 ## License
 

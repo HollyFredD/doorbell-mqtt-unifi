@@ -1,12 +1,12 @@
 # Configuration Reference
 
-Configuration is loaded from `/config/config.json`.
+**English** | [Français](configuration.fr.md)
 
-Environment variables override JSON values for supported settings. Configuration is read on startup — restart the container after changes.
-
+Configuration is loaded from `/config/config.json`. Environment variables override JSON values
+for supported settings. Configuration is read on startup — restart the container after changes.
 `presets` cannot be set via environment variables.
 
-## Full Example `config.json`
+## Full example `config.json`
 
 ```json
 {
@@ -23,7 +23,9 @@ Environment variables override JSON values for supported settings. Configuration
     "cafile": "",
     "certfile": "",
     "keyfile": "",
-    "keypass": ""
+    "keypass": "",
+    "prefix": "chrishansentech",
+    "instance": "default"
   },
   "ssh": {
     "host": "",
@@ -33,440 +35,156 @@ Environment variables override JSON values for supported settings. Configuration
   },
   "unifi": {
     "apply_method": "ipc"
-  }
+  },
   "presets": [
     { "name": "Christmas", "directory": "christmas" },
-    { "name": "New Years", "directory": "new_years" },
-    { "name": "St. Patrick's Day", "directory": "st_pats" },
-    { "name": "Birthday party", "directory": "birthday" }
-  ]
+    { "name": "New Years", "directory": "new_years" }
+  ],
+  "sfx": {
+    "presets": [],
+    "defaultVolume": 100
+  }
 }
 ```
 
-## MQTT Section
+## MQTT section
 
-### mqtt.host
+| Key | Env | Default | Description |
+|---|---|---|---|
+| `mqtt.host` | `MQTT_HOST` | `localhost` | Broker hostname/IP. `localhost` is the container itself; use a LAN IP or Docker service name such as `mqtt`. |
+| `mqtt.port` | `MQTT_PORT` | `1883` | Broker port (`1883` plain, `8883` TLS). |
+| `mqtt.username` | `MQTT_USERNAME` | empty | Broker username. |
+| `mqtt.password` | `MQTT_PASSWORD` | empty | Broker password (prefer env variable). |
+| `mqtt.qos` | `MQTT_QOS` | `1` | QoS for published/subscribed messages (0–2). |
+| `mqtt.keepalive` | `MQTT_KEEPALIVE` | `30` | Keepalive interval in seconds. |
+| `mqtt.clean_session` | `MQTT_CLEAN_SESSION` | `1` | `1` clean session, `0` persistent session. |
+| `mqtt.retained_online` | `MQTT_RETAINED_ONLINE` | `1` | Publish availability as retained so HA sees state after restart. |
+| `mqtt.tls_enabled` | `MQTT_TLS_ENABLED` | `0` | Enable TLS (`ssl://` vs `tcp://`). |
+| `mqtt.cafile` | `MQTT_CAFILE` | empty | CA certificate path (required when TLS enabled). |
+| `mqtt.certfile` | `MQTT_CERTFILE` | empty | Client certificate path (mTLS). |
+| `mqtt.keyfile` | `MQTT_KEYFILE` | empty | Client private key path (mTLS, unencrypted PEM). |
+| `mqtt.keypass` | `MQTT_KEYPASS` | empty | Private key passphrase (warned/not supported by rustls). |
+| `mqtt.prefix` | `MQTT_PREFIX` | `chrishansentech` | Base prefix for all MQTT topics. |
+| `mqtt.instance` | `MQTT_INSTANCE` | `default` | Instance name (topics, client ID, HA device/unique IDs). |
 
-Env: `MQTT_HOST`  
-Default: `localhost`  
-
-Hostname or IP address of the MQTT broker.
-
-- In Docker, `localhost` refers to the container itself.
-- Use a LAN IP (e.g. `192.168.1.10`) or a Docker service name (e.g. `mqtt`) if the broker is on the same Docker network.
-
-### mqtt.port
-
-Env: `MQTT_PORT`  
-Default: `1883`
-
-MQTT broker port.
-
-Common values:
-
-- `1883` (non-TLS)    
-- `8883` (TLS; depends on broker)
-
-### mqtt.username
-
-Env: `MQTT_USERNAME`  
-Default: empty
-
-Username for broker authentication (if your broker requires it).
-
-### mqtt.password
-
-Env: `MQTT_PASSWORD`  
-Default: empty
-
-Password for broker authentication.
-
-Recommendation: set via environment variable rather than storing secrets in `config.json`.
-
-### mqtt.qos
-
-Env: `MQTT_QOS`  
-Default: `1`
-
-QoS for published messages (0–2).
-
-- `0` = at most once    
-- `1` = at least once (recommended)
-- `2` = exactly once (highest overhead)
-
-### mqtt.keepalive
-
-Env: `MQTT_KEEPALIVE`  
-Default: `30` (seconds)
-
-Keepalive interval in seconds.
-
-### mqtt.clean_session
-
-Env: `MQTT_CLEAN_SESSION`  
-Default: `1`
-
-- `1` = clean session (no stored session state)    
-- `0` = persistent session (broker stores session state)
-    
-### mqtt.retained_online
-
-Env: `MQTT_RETAINED_ONLINE`  
-Default: `1`
-
-If enabled, availability/online messages are published as **retained** so Home Assistant sees the correct state immediately after restarts.
-
-### mqtt.tls_enabled
-
-Env: `MQTT_TLS_ENABLED`  
-Default: `0`
-
-Enable TLS for the MQTT connection.
-
-- `0` = disabled (uses `tcp://`)    
-- `1` = enabled (uses `ssl://`)
-    
-When enabled, set the TLS file options below as needed.
-
-### mqtt.cafile
-
-Env: `MQTT_CAFILE`  
-Default: empty
-
-Path to a CA certificate file used to validate the broker certificate.
-
-Example:
-
-- `/config/certs/ca.crt`
-
-### mqtt.certfile
-
-Env: `MQTT_CERTFILE`  
-Default: empty
-
-Path to the client certificate file (mutual TLS / mTLS), if your broker requires client certs.
-
-Example:
-
-- `/config/certs/client.crt`
-
-### mqtt.keyfile
-
-Env: `MQTT_KEYFILE`  
-Default: empty
-
-Path to the client private key file for mutual TLS / mTLS.
-
-Example:
-
-- `/config/certs/client.key`
-    
-### mqtt.keypass
-
-Env: `MQTT_KEYPASS`  
-Default: empty
-
-Passphrase used to decrypt the private key if the key file is encrypted.
-
-Recommendation: set via environment variable if used.
-
-## MQTT Namespacing
-
-These keys are supported by the loader (even though they aren’t shown in the shipped `config.json`).
-
-They control how the service identifies itself in MQTT and Home Assistant. Proper configuration is important when running multiple doorbells.
-
-### mqtt.prefix
-
-Env: `MQTT_PREFIX`
-Default: `chrishansentech`
-
-Base prefix used for all MQTT topics published by the service.
-
-Example topic structure:
+Topic base structure:
 
 ```
-<prefix>/doorbell-mqtt-unifi/<instance>/...
+<prefix>/doorbell-mqtt/<instance>/...
 ```
 
-Most users do not need to change this.
+### Multi-doorbell (`mqtt.instance`)
 
-
-### mqtt.instance
-
-Env: `MQTT_INSTANCE`
-Default: `default`
-
-Logical instance name used for:
-
-- MQTT topic namespacing
-- MQTT client ID generation
-- Home Assistant discovery identifiers
-- Home Assistant device name
-- Entity unique IDs
-
-This allows multiple doorbells to run as separate containers without conflicts.
-
-For example:
+Run one container per doorbell with different instances:
 
 ```
 MQTT_INSTANCE=front_door
 MQTT_INSTANCE=back_door
-MQTT_INSTANCE=garage
 ```
 
-Each instance will appear as a separate device in Home Assistant.
+Each instance appears as a separate device in Home Assistant. The display name is generated
+from the instance (`front_door` → `Front Door`), e.g. `Unifi G4 Doorbell manager (Front Door)`.
+Changing `mqtt.instance` after initial setup creates a new HA device.
 
-A human-readable version of the instance name is automatically generated for display in Home Assistant:
+## SSH section
 
-- Dashes (`-`) and underscores (`_`) are replaced with spaces
-- The first letter of each word is capitalized
+| Key | Env | Default | Description |
+|---|---|---|---|
+| `ssh.host` | `SSH_HOST` | `localhost` | Doorbell IP/hostname. |
+| `ssh.port` | `SSH_PORT` | `22` | Doorbell SSH port. |
+| `ssh.username` | `SSH_USERNAME` | `ubnt` | Doorbell SSH user. |
+| `ssh.password_env` | — | `UNIFI_PROTECT_RECOVERY_CODE` | **Name** of the env variable holding the password. |
 
-Example:
-
-```
-MQTT_INSTANCE=front_door
-```
-
-Will display as:
-
-```
-Unifi G4 Doorbell manager (Front Door)
-```
-
-The raw instance value is always used for machine identifiers and unique IDs. Only the display name is formatted.
-
-Important:
-Changing `mqtt.instance` after initial setup will create a new device in Home Assistant
-
-## SSH Section
-
-### ssh.host
-
-Env: `SSH_HOST`  
-Default: `localhost`  
-
-Hostname or IP address of the UniFi doorbell.
-
-### ssh.port
-
-Env: `SSH_PORT`  
-Default: `22`
-
-SSH port of the doorbell.
-
-### ssh.username
-
-Env: `SSH_USERNAME`  
-Default: `ubnt`
-
-SSH username.
-
-### ssh.password_env
-
-Default: `UNIFI_PROTECT_RECOVERY_CODE`
-
-Name of the environment variable containing the SSH password.
-This value is the **variable name**, not the password itself.
-The SSH password is the doorbell's **UniFi Protect Recovery Code** (UniFi Protect → select the G4 Doorbell Pro → Settings → Manual Recovery, or Settings → System → Advanced depending on the Protect version). It can also be entered in the web UI (⚙ Settings → Recovery code), which stores it in `/config/secrets.env` (0600).
-
-Example:
+The SSH password is the doorbell's **UniFi Protect Recovery Code**: UniFi Protect → select the
+G4 Doorbell Pro → Settings → **Manual Recovery** (or Settings → System → Advanced depending on
+the Protect version). It can be entered in the web UI (**⚙ Settings → Recovery code**), which
+stores it in `/config/secrets.env` (mode `0600`), or via environment:
 
 ```bash
--e UNIFI_PROTECT_RECOVERY_CODE="your_password_here"
+-e UNIFI_PROTECT_RECOVERY_CODE="your_recovery_code"
 ```
 
-## UniFi Configuration
+## UniFi section
 
-These settings control how changes are applied to the doorbell.
-
-### unifi.apply_method
+### `unifi.apply_method`
 
 Env: `UNIF_APPLY_METHOD`  
-Default: `legacy` (when upgrading from versions prior to v0.2.0)  
-Default: `IPC` (new installs of v0.2.0 and later)
+Values: `ipc` (recommended, default on new installs) or `legacy`.
 
-Controls the method used to apply animations and sounds to the doorbell.
+| Method | How it works | Typical time |
+|---|---|---|
+| `ipc` | Uploads assets and IPC JSON payloads (`ChangeLcmGuiSettings`, `ChangeSoundLedSettings`) via `ubnt_ipc_cli`; no process restart. | < 2 s |
+| `legacy` | Downloads `.conf` files, patches them, uploads and restarts `ubnt_lcm_gui` / `ubnt_sounds_leds`. | ~30 s |
 
-Behavior by version:
+If upgrading from a version before v0.2.0 with no `unifi` section, the service defaults to
+`legacy` to preserve old behavior. `UNIF_APPLY_METHOD` always overrides it.
 
-- If upgrading from a version prior to **v0.2.0** and the `unifi` section does not exist in `config.json`, 
-  the service defaults to `legacy` to avoid changing existing behavior.
-- For new installations of **v0.2.0+**, the default is `IPC`.
-- The method can always be overridden using the `UNIF_APPLY_METHOD` environment variable.    
+## Presets section
 
-#### legacy
+Presets are legacy service-side shortcuts mapping a display name to a profile directory:
 
-Legacy file-based apply method.
+```json
+{ "name": "Christmas", "directory": "christmas" }
+```
 
-The service:
+- `presets[].name` (required): display name, normalized case/space-insensitively and unique.
+- `presets[].directory` (required): profile folder under `/profiles/`.
 
-1. Downloads the current `.conf` files from the doorbell
-2. Patches them with your configured changes
-3. Uploads the updated files
-4. Restarts the related doorbell processes to reload configuration
+The Home Assistant selector now lists **all profiles** directly; presets remain only for
+compatibility and for referencing profile folders in the config. Profiles referenced by a
+preset cannot be renamed/deleted from the web UI until removed from the config.
 
-This method is compatible with existing setups, but is slower. Updates typically take **~30 seconds**.
+## SFX section (legacy)
 
-#### IPC
+Ad-hoc sound playback (`playSound.sh`) can still be configured through `sfx.presets`:
 
-Fast in-memory apply method using inter-process communication.
-
-The service:
-
-1. Uploads IPC message payloads (for `customAnimations` and `customSounds`)
-2. Sends IPC commands to update the doorbell’s in-memory configuration (no process restarts)
-
-This method is significantly faster. Updates typically take **< 2 seconds**.
-
-Notes:
-
-- `IPC` is recommended for improved responsiveness and access to newer features.
-- Some advanced features may require `IPC` and will be unavailable when using `legacy`.
-
-## Presets Section
-
-Presets define the named profiles users can select, and the directory containing assets for each preset.
-
-Presets are loaded from `config.json` only.
-
-### presets[].name
-
-Required
-
-Display name for the preset.
-
-Internally, the service normalizes the name (case/space-insensitive) and requires it to be unique.
-
-Examples that would collide:
-
-- `New Years` vs `new years`
-- `St Pats` vs `St Pats`
-    
-### presets[].directory
-
-Required
-
-Directory name for the preset’s asset bundle.
-
-Keep it filesystem-friendly (lowercase + underscores recommended).
-
-## SFX section
-
-The `sfx` section enables ad-hoc sound playback using the doorbell’s existing `playSound.sh`.
-
-Unlike profile-based ring sounds, SFX playback:
-
-- Does not modify Protect configuration
-- Does not require reboot or process restart
-- Is executed immediately via SSH
-
-### Example
-
+```json
 {
   "sfx": {
     "presets": [
-      {
-        "name": "Hello",
-        "file": "hello.ogg",
-        "volume": 100
-      },
-      {
-        "name": "Chime",
-        "file": "chime.wav"
-      }
+      { "name": "Hello", "file": "hello.ogg", "volume": 100 },
+      { "name": "Chime", "file": "chime.wav" }
     ],
     "defaultVolume": 75
   }
 }
+```
 
-### sfx.presets[]
+- `file`: filename under `/sounds` (`.ogg` or `.wav` only).
+- `volume`: optional override (0–100); otherwise `defaultVolume` is used.
+- `defaultVolume`: 0–100, default 100.
 
-Defines named sound effects selectable from Home Assistant.
+SFX entities are no longer exposed in Home Assistant; the backend endpoint
+`POST /api/actions/sfx` remains available for troubleshooting.
 
-#### name
+## Web interface
 
-Required  
-Display name shown in Home Assistant.
+Embedded web interface served on port **8080** by default (no authentication — keep it on a
+trusted network, do not expose it publicly).
 
-Must be unique (case-insensitive).
+| Variable | Default | Description |
+|---|---|---|
+| `DOORBELL_WEB_ENABLED` | `1` | Set to `0` to disable the web interface. |
+| `DOORBELL_WEB_BIND` | `0.0.0.0` | Address to bind (`127.0.0.1` for localhost only). |
+| `DOORBELL_WEB_PORT` | `8080` | TCP port for the interface. |
 
-#### file
+The interface provides:
 
-Required  
-Filename under the `/sounds` bind mount.
-
-Only files inside `/sounds` are allowed.
-
-Supported formats:
-
-- `.ogg`
-- `.wav`
-
-#### volume
-
-Optional  
-If defined and > 0, this value overrides `defaultVolume` for the preset.
-
-If missing or `0`, `defaultVolume` is used.
-
-## sfx.defaultVolume
-
-Range: `0–100`  
-Default: `100`
-
-Global fallback volume used when a preset does not specify its own volume.
-
-## Runtime Behavior
-
-When a preset is selected:
-
-1. The service validates the preset.
-2. The file path is resolved under `/sounds`.
-3. The file is uploaded to:
-
-   `/tmp/doorbell-mqtt-unifi/sfx/`
-
-4. The following command is executed:
-
-   `playSound.sh <file> -v <volume>`
-
-5. The temporary file is removed.
-
-
-## Web Interface
-
-The service embeds a web configuration interface served by default on **port 8080**
-(mobile-friendly, no dependencies, no authentication — keep it on a trusted LAN).
-
-### Web interface environment variables
-
-| Variable               | Default   | Description                                            |
-|------------------------|-----------|--------------------------------------------------------|
-| `DOORBELL_WEB_ENABLED` | `1`       | Set to `0` to disable the web interface.               |
-| `DOORBELL_WEB_BIND`    | `0.0.0.0` | Address to bind (use `127.0.0.1` for localhost only).  |
-| `DOORBELL_WEB_PORT`    | `8080`    | TCP port for the interface.                            |
-
-The web interface lets you:
-
-- View the current status (last applied profile, apply method, version).
-- Manage **profiles**: create, upload the welcome image (PNG) and ring sound
-  (OGG/WAV), set playback options (loop, count, duration, volume, repetitions),
-  preview, and apply directly to the doorbell.
-- Manage **ad-hoc sounds (SFX)**: default volume, play individual sounds, upload
-  files to the sounds directory.
-- Edit the full `config.json` via friendly forms (MQTT, SSH, apply method, presets,
-  SFX presets).
-
-API endpoints are available under `/api/` (`GET /api/bootstrap` returns the current
-state in one call). Doorbell actions are serialized and reported through the same
-`status`/`last_error` MQTT topics as Home Assistant commands.
+- **Profile bar**: select, create `+`, **Read doorbell** (new profile from live IPC state),
+  rename, delete, import/export `.carillon` packages, sync status badge.
+- **Image card**: animated preview, upload PNG sprite (240×N px), **Prepare an image** tool
+  (image/video → 240×240 frames, auto frame count/size reduction under 1 MiB, max 60 frames),
+  display duration slider.
+- **Ringtone card**: browser preview, upload OGG/WAV, global volume slider.
+- **Save** (local) and **Sync with doorbell** (save + apply).
+- **⚙ Settings**: essential MQTT settings, doorbell address/SSH, recovery code (stored in
+  `/config/secrets.env`), apply method. Restart container to apply.
+- **5 languages**: French, English, German, Dutch, Japanese (flag selector top right,
+  remembered in browser).
 
 ## Quick “what must I set?” checklist
 
-Most users only need:
-
-- `mqtt.host`    
-- `ssh.host`
-- `UNIFI_PROTECT_RECOVERY_CODE` (environment variable)
-- `presets` (if they want custom names/directories)
+- `mqtt.host` (or `MQTT_HOST`)
+- `ssh.host` (or `SSH_HOST`)
+- `UNIFI_PROTECT_RECOVERY_CODE`
+- nothing else for a standard single-doorbell setup
