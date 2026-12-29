@@ -573,29 +573,29 @@ async fn update_config(State(st): State<WebState>, Json(mut body): Json<Value>) 
             );
         }
     }
-    if let Some(key) = giphy_key {
-        if let Err(e) = write_secret(&st.config_path, "GIPHY_API_KEY", &key) {
-            return json_err(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Configuration enregistrée mais {e}"),
-            );
-        }
+    if let Some(key) = giphy_key
+        && let Err(e) = write_secret(&st.config_path, "GIPHY_API_KEY", &key)
+    {
+        return json_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Configuration enregistrée mais {e}"),
+        );
     }
-    if let Some(key) = freesound_key {
-        if let Err(e) = write_secret(&st.config_path, "FREESOUND_API_KEY", &key) {
-            return json_err(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Configuration enregistrée mais {e}"),
-            );
-        }
+    if let Some(key) = freesound_key
+        && let Err(e) = write_secret(&st.config_path, "FREESOUND_API_KEY", &key)
+    {
+        return json_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Configuration enregistrée mais {e}"),
+        );
     }
-    if let Some(cid) = freesound_client_id {
-        if let Err(e) = write_secret(&st.config_path, "FREESOUND_CLIENT_ID", &cid) {
-            return json_err(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Configuration enregistrée mais {e}"),
-            );
-        }
+    if let Some(cid) = freesound_client_id
+        && let Err(e) = write_secret(&st.config_path, "FREESOUND_CLIENT_ID", &cid)
+    {
+        return json_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Configuration enregistrée mais {e}"),
+        );
     }
 
     json_ok(json!({ "ok": true }))
@@ -1490,10 +1490,10 @@ async fn freesound_download(State(st): State<WebState>, AxPath(id): AxPath<Strin
     if !media.status().is_success() {
         return json_err(StatusCode::BAD_GATEWAY, "Erreur API Freesound");
     }
-    if let Some(len) = media.content_length() {
-        if len > FREESOUND_MAX_BYTES as u64 {
-            return json_err(StatusCode::PAYLOAD_TOO_LARGE, "Son trop volumineux");
-        }
+    if let Some(len) = media.content_length()
+        && len > FREESOUND_MAX_BYTES as u64
+    {
+        return json_err(StatusCode::PAYLOAD_TOO_LARGE, "Son trop volumineux");
     }
     let bytes = match media.bytes().await {
         Ok(b) => b,
@@ -1532,12 +1532,12 @@ fn read_secret_file(config_path: &Path, env_name: &str) -> Option<String> {
     let content = std::fs::read_to_string(dir.join("secrets.env")).ok()?;
     for line in content.lines() {
         let line = line.trim();
-        if let Some((k, v)) = line.split_once('=') {
-            if k.trim() == env_name {
-                let v = v.trim().trim_matches('"').trim_matches('\'');
-                if !v.is_empty() {
-                    return Some(v.to_string());
-                }
+        if let Some((k, v)) = line.split_once('=')
+            && k.trim() == env_name
+        {
+            let v = v.trim().trim_matches('"').trim_matches('\'');
+            if !v.is_empty() {
+                return Some(v.to_string());
             }
         }
     }
@@ -1747,10 +1747,10 @@ async fn giphy_download(State(st): State<WebState>, AxPath(id): AxPath<String>) 
     if !media.status().is_success() {
         return json_err(StatusCode::BAD_GATEWAY, "Erreur API Giphy");
     }
-    if let Some(len) = media.content_length() {
-        if len > GIPHY_MAX_BYTES as u64 {
-            return json_err(StatusCode::PAYLOAD_TOO_LARGE, "GIF trop volumineux");
-        }
+    if let Some(len) = media.content_length()
+        && len > GIPHY_MAX_BYTES as u64
+    {
+        return json_err(StatusCode::PAYLOAD_TOO_LARGE, "GIF trop volumineux");
     }
     let bytes = match media.bytes().await {
         Ok(b) => b,
