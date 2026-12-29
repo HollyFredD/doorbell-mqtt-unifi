@@ -119,7 +119,6 @@ error_codes! {
 
     // SFX
     4400 ERROR_SFX_FAILED "SFX operation failed"
-    4401 ERROR_SFX_PRESET_NOT_FOUND "SFX preset not found"
     4402 ERROR_SFX_VOLUME_INVALID "SFX volume is invalid"
     4403 ERROR_SFX_UPLOAD_FAILED "SFX upload failed"
     4404 ERROR_SFX_PLAY_COMMAND_FAILED "SFX play command failed"

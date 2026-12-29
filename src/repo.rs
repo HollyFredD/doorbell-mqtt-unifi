@@ -1,6 +1,5 @@
-//! The local profiles directory: preset lookup and asset download folders.
+//! The local profiles directory, profile listing and asset download folders.
 
-use crate::config::Preset;
 use crate::utils;
 
 use chrono::{DateTime, Utc};
@@ -30,24 +29,6 @@ impl ProfilesRepo {
     /// The profile base directory.
     pub fn base_dir(&self) -> &Path {
         &self.dir
-    }
-
-    /// Directory of the preset whose display name matches `preset_name` (case-insensitive).
-    pub fn resolve_preset(&self, presets: &[Preset], preset_name: &str) -> Option<PathBuf> {
-        let Some(preset) = presets
-            .iter()
-            .find(|p| p.display_name.eq_ignore_ascii_case(preset_name))
-        else {
-            log_warn!("No directory configured for preset '{}'.", preset_name);
-            return None;
-        };
-
-        log_debug!(
-            "Resolved preset '{}' to profile directory '{}'.",
-            preset_name,
-            preset.directory
-        );
-        Some(utils::build_path(&self.dir, &preset.directory))
     }
 
     /// Top-level profile directories (name, path), excluding hidden entries and
@@ -136,33 +117,8 @@ impl ProfilesRepo {
 mod tests {
     use super::*;
 
-    fn mock_presets() -> Vec<Preset> {
-        vec![
-            Preset {
-                display_name: "Christmas".into(),
-                key_name: "christmas".into(),
-                directory: "christmas".into(),
-            },
-            Preset {
-                display_name: "Labor Day".into(),
-                key_name: "labor day".into(),
-                directory: "labor_day".into(),
-            },
-        ]
-    }
-
     #[test]
     fn init_fails_for_missing_dir() {
         assert!(ProfilesRepo::init(Path::new("/no/such/dir")).is_none());
-    }
-
-    #[test]
-    fn resolve_preset_returns_profile_directory() {
-        let repo = ProfilesRepo::init(Path::new("tests/fixtures/profiles")).unwrap();
-        assert_eq!(
-            repo.resolve_preset(&mock_presets(), "christmas"),
-            Some(PathBuf::from("tests/fixtures/profiles/christmas"))
-        );
-        assert_eq!(repo.resolve_preset(&mock_presets(), "Easter"), None);
     }
 }

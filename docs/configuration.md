@@ -4,7 +4,6 @@
 
 Configuration is loaded from `/config/config.json`. Environment variables override JSON values
 for supported settings. Configuration is read on startup — restart the container after changes.
-`presets` cannot be set via environment variables.
 
 ## Full example `config.json`
 
@@ -36,12 +35,7 @@ for supported settings. Configuration is read on startup — restart the contain
   "unifi": {
     "apply_method": "ipc"
   },
-  "presets": [
-    { "name": "Christmas", "directory": "christmas" },
-    { "name": "New Years", "directory": "new_years" }
-  ],
   "sfx": {
-    "presets": [],
     "defaultVolume": 100
   }
 }
@@ -119,43 +113,10 @@ Values: `ipc` (recommended, default on new installs) or `legacy`.
 If upgrading from a version before v0.2.0 with no `unifi` section, the service defaults to
 `legacy` to preserve old behavior. `UNIF_APPLY_METHOD` always overrides it.
 
-## Presets section
+## Sounds
 
-Presets are legacy service-side shortcuts mapping a display name to a profile directory:
-
-```json
-{ "name": "Christmas", "directory": "christmas" }
-```
-
-- `presets[].name` (required): display name, normalized case/space-insensitively and unique.
-- `presets[].directory` (required): profile folder under `/profiles/`.
-
-The Home Assistant selector now lists **all profiles** directly; presets remain only for
-compatibility and for referencing profile folders in the config. Profiles referenced by a
-preset cannot be renamed/deleted from the web UI until removed from the config.
-
-## SFX section (legacy)
-
-Ad-hoc sound playback (`playSound.sh`) can still be configured through `sfx.presets`:
-
-```json
-{
-  "sfx": {
-    "presets": [
-      { "name": "Hello", "file": "hello.ogg", "volume": 100 },
-      { "name": "Chime", "file": "chime.wav" }
-    ],
-    "defaultVolume": 75
-  }
-}
-```
-
-- `file`: filename under `/sounds` (`.ogg` or `.wav` only).
-- `volume`: optional override (0–100); otherwise `defaultVolume` is used.
-- `defaultVolume`: 0–100, default 100.
-
-SFX entities are no longer exposed in Home Assistant; the backend endpoint
-`POST /api/actions/sfx` remains available for troubleshooting.
+Ad-hoc sound playback uses `/sounds` (`.ogg` / `.wav`) and the legacy endpoint
+`POST /api/actions/sfx`; `sfx.defaultVolume` sets its default volume (0–100, default 100).
 
 ## Web interface
 

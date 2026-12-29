@@ -66,13 +66,9 @@ action:
       value: 70
 ```
 
-# Profile concept and presets
+# Profile concept
 
 - A **profile** is a local directory under `/profiles/<name>/` containing `profile.json`,
   an optional PNG animation and an optional OGG/WAV ringtone.
-- The **doorbell itself has no notion of profiles or presets**: it only receives the current
+- The **doorbell itself has no notion of profiles**: it only receives the current
   animation, ringtone and settings via the service.
-- **Presets** are only a service-side shortcut defined in `config.json` (`presets[]` mapping
-  a display name to a profile directory). They were previously used for the Home Assistant
-  selector. The Home Assistant selector now lists all profiles directly; presets remain only
-  for legacy compatibility and for the config example.

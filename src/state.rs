@@ -40,7 +40,6 @@ pub struct ProfileState {
 #[derive(Clone, Debug, PartialEq)]
 pub struct AppliedState {
     pub profile_name: String,
-    pub is_preset: bool,
     pub apply_method: ApplyMethod,
     pub applied_at: i64,
     pub hash: Option<String>,
@@ -142,7 +141,6 @@ pub fn load(state_dir: &Path) -> AppResult<AppliedState> {
 
     Ok(AppliedState {
         profile_name: profile_name.to_string(),
-        is_preset: utils::json_bool(&root, "isPreset").unwrap_or(false),
         apply_method,
         applied_at: utils::json_f64(&root, "appliedAt").map_or(0, |t| t as i64),
         hash: utils::json_str(&root, "hash").map(str::to_string),
@@ -153,7 +151,6 @@ pub fn load(state_dir: &Path) -> AppResult<AppliedState> {
 pub fn save(
     profile_state: &mut ProfileState,
     profile_name: &str,
-    is_preset: bool,
     apply_method: ApplyMethod,
     state_dir: &Path,
 ) -> AppResult {
@@ -167,7 +164,6 @@ pub fn save(
     let root = json!({
         "schemaVersion": 1,
         "profileName": profile_name,
-        "isPreset": is_preset,
         "applyMethod": if apply_method == ApplyMethod::Ipc { "ipc" } else { "legacy" },
         "appliedAt": chrono::Utc::now().timestamp(),
         "hash": hash,
@@ -291,11 +287,10 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("doorbell-state-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
 
-        save(&mut sample(), "Christmas", true, ApplyMethod::Ipc, &dir).unwrap();
+        save(&mut sample(), "Christmas", ApplyMethod::Ipc, &dir).unwrap();
 
         let applied = load(&dir).unwrap();
         assert_eq!(applied.profile_name, "Christmas");
-        assert!(applied.is_preset);
 
         let mut active = sample();
         assert!(compare(&mut active, &dir).unwrap().matches);
@@ -303,7 +298,7 @@ mod tests {
         active.custom_sounds[0].volume = 50;
         assert!(!compare(&mut active, &dir).unwrap().matches);
 
-        save(&mut sample(), "Christmas", true, ApplyMethod::Legacy, &dir).unwrap();
+        save(&mut sample(), "Christmas", ApplyMethod::Legacy, &dir).unwrap();
         assert_eq!(
             compare(&mut sample(), &dir).unwrap_err().code,
             ERROR_STATE_VALIDATION_UNAVAILABLE

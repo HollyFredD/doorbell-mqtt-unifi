@@ -43,14 +43,7 @@ pub struct SshConfig {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Preset {
-    pub display_name: String,
-    pub key_name: String,
-    pub directory: String,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct SfxPreset {
+pub struct SfxRequest {
     pub name: String,
     pub key_name: String,
     pub file: String,
@@ -62,8 +55,6 @@ pub struct Config {
     pub mqtt: MqttConfig,
     pub ssh: SshConfig,
     pub apply_method: ApplyMethod,
-    pub presets: Vec<Preset>,
-    pub sfx_presets: Vec<SfxPreset>,
     pub sfx_default_volume: i32,
 }
 
@@ -379,117 +370,6 @@ fn load_unifi(unifi: &Value) -> Option<ApplyMethod> {
     }
 }
 
-fn load_presets(presets: &[Value]) -> Vec<Preset> {
-    if presets.is_empty() {
-        log_warn!("No presets configured in the 'presets' section");
-        return Vec::new();
-    }
-
-    let mut out: Vec<Preset> = Vec::new();
-
-    for (i, item) in presets.iter().enumerate() {
-        let (Some(name), Some(directory)) = (
-            utils::json_str(item, "name"),
-            utils::json_str(item, "directory"),
-        ) else {
-            log_warn!(
-                "Invalid preset entry at index {} (missing name or directory).",
-                i
-            );
-            continue;
-        };
-
-        if !utils::is_valid_directory_name(directory) {
-            log_warn!(
-                "Invalid preset directory name '{}' for preset '{}'",
-                directory,
-                name
-            );
-            continue;
-        }
-
-        let Some(key_name) = utils::json_str_normalized(item, "name") else {
-            log_warn!("Invalid preset entry at index {} (blank name).", i);
-            continue;
-        };
-
-        if out.iter().any(|p| p.key_name == key_name) {
-            log_warn!(
-                "Duplicate preset name (case/space-insensitive) '{}' at index {}",
-                name,
-                i
-            );
-            continue;
-        }
-
-        out.push(Preset {
-            display_name: name.to_string(),
-            key_name,
-            directory: directory.to_string(),
-        });
-    }
-
-    log_info!("Loaded {} preset mappings from configuration.", out.len());
-    out
-}
-
-fn load_sfx_presets(presets: &[Value], default_volume: i32) -> Vec<SfxPreset> {
-    if presets.is_empty() {
-        log_warn!("No presets configured in the 'sfx.presets' section");
-        return Vec::new();
-    }
-
-    let mut out: Vec<SfxPreset> = Vec::new();
-
-    for (i, item) in presets.iter().enumerate() {
-        let volume = utils::json_int(item, "volume")
-            .filter(|v| (1..=100).contains(v))
-            .unwrap_or(default_volume);
-
-        let (Some(name), Some(file)) =
-            (utils::json_str(item, "name"), utils::json_str(item, "file"))
-        else {
-            log_warn!(
-                "Invalid sfx preset entry at index {} (missing name or file).",
-                i
-            );
-            continue;
-        };
-
-        if utils::is_valid_filename(file, FileClass::Sound).is_err() {
-            log_warn!("Invalid file '{}' in SFX preset '{}'", file, name);
-            continue;
-        }
-
-        let Some(key_name) = utils::json_str_normalized(item, "name") else {
-            log_warn!("Invalid sfx preset entry at index {} (blank name).", i);
-            continue;
-        };
-
-        if out.iter().any(|p| p.key_name == key_name) {
-            log_warn!(
-                "Duplicate preset name (case/space-insensitive) '{}' at index {}",
-                name,
-                i
-            );
-            continue;
-        }
-
-        out.push(SfxPreset {
-            name: name.to_string(),
-            key_name,
-            file: file.to_string(),
-            volume,
-        });
-    }
-
-    log_info!(
-        "Loaded {} sfx preset mappings from configuration.",
-        out.len()
-    );
-    out
-}
-
 /// Loads config.json; env vars override JSON values. Errors are logged, None means "do not start".
 pub fn load(path: &Path) -> Option<Config> {
     log_info!("Loading configuration file: {}", path.display());
@@ -528,19 +408,7 @@ pub fn load(path: &Path) -> Option<Config> {
     };
     let ssh = load_ssh(ssh)?;
 
-    let presets = match utils::get_ci(&root, "presets").and_then(Value::as_array) {
-        Some(p) => p.as_slice(),
-        None => {
-            log_warn!(
-                "Missing or invalid 'presets' section in '{}'",
-                path.display()
-            );
-            &[]
-        }
-    };
-    let presets = load_presets(presets);
-
-    let default_sfx = json!({ "defaultVolume": 100, "presets": [] });
+    let default_sfx = json!({ "defaultVolume": 100 });
     let sfx = match utils::get_ci(&root, "sfx") {
         Some(s) if s.is_object() => s,
         _ => {
@@ -549,19 +417,12 @@ pub fn load(path: &Path) -> Option<Config> {
         }
     };
     let sfx_default_volume = int_setting(sfx, "defaultVolume", "SFX_DEFAULT_VOLUME", 100);
-    let sfx_presets = match utils::get_ci(sfx, "presets").and_then(Value::as_array) {
-        Some(p) => load_sfx_presets(p, sfx_default_volume),
-        None => Vec::new(),
-    };
-
     log_info!("Configuration loaded successfully from {}", path.display());
 
     Some(Config {
         mqtt,
         ssh,
         apply_method,
-        presets,
-        sfx_presets,
         sfx_default_volume,
     })
 }
@@ -593,29 +454,6 @@ mod tests {
     }
 
     #[test]
-    fn loads_presets() {
-        assert_eq!(fixture("config_valid.json").unwrap().presets.len(), 3);
-    }
-
-    #[test]
-    fn skips_invalid_preset() {
-        assert_eq!(
-            fixture("config_invalid_presets.json")
-                .unwrap()
-                .presets
-                .len(),
-            2
-        );
-    }
-
-    #[test]
-    fn keeps_first_entry_when_duplicates() {
-        let cfg = fixture("config_duplicate_presets.json").unwrap();
-        assert_eq!(cfg.presets.len(), 2);
-        assert_eq!(cfg.presets[0].display_name, "Christmas");
-    }
-
-    #[test]
     fn fails_when_string_too_long() {
         assert!(fixture("config_invalid_long_strings.json").is_none());
     }
@@ -635,11 +473,4 @@ mod tests {
         );
     }
 
-    #[test]
-    fn skips_sfx_invalid_filenames() {
-        let cfg = fixture("config_invalid_presets.json").unwrap();
-        let names: Vec<_> = cfg.sfx_presets.iter().map(|p| p.name.as_str()).collect();
-        assert_eq!(names, ["Hello", "Goodbye"]);
-        assert_eq!(cfg.sfx_presets[0].volume, 50);
-    }
 }

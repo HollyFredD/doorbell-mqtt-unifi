@@ -122,20 +122,12 @@ impl Ha {
         self.publish_sub("last_applied_profile", profile);
     }
 
-    pub fn set_preset_selected(&self, preset: &str) {
-        self.publish_sub("preset/selected", preset);
-    }
-
     pub fn set_profile_selected(&self, profile: &str) {
         self.publish_sub("profile/selected", profile);
     }
 
     pub fn set_ring_volume_state(&self, volume: i32) {
         self.publish_sub("ring_volume/state", &volume.clamp(0, 100).to_string());
-    }
-
-    pub fn set_sfx_preset_selected(&self, preset: &str) {
-        self.publish_sub("sfxpreset/selected", preset);
     }
 
     pub fn set_custom_directory(&self, directory: &str) {
@@ -413,16 +405,7 @@ pub fn on_connect(ctx: &Ctx) {
     }
 
     match state::load(&ctx.state_dir) {
-        Ok(last) => {
-            let state_name = ctx
-                .cfg
-                .presets
-                .iter()
-                .find(|p| p.display_name.eq_ignore_ascii_case(&last.profile_name))
-                .map(|p| p.directory.clone())
-                .unwrap_or_else(|| last.profile_name.clone());
-            ctx.ha.set_profile_selected(&state_name);
-        }
+        Ok(last) => ctx.ha.set_profile_selected(&last.profile_name),
         Err(_) => log_warn!("Failed to load last_applied.json, state will not be restored"),
     }
 

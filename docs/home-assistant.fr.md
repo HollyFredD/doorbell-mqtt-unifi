@@ -67,13 +67,9 @@ action:
       value: 70
 ```
 
-# Notion de profil et presets
+# Notion de profil
 
 - Un **profil** est un dossier local dans `/profiles/<nom>/` contenant `profile.json`, une
   animation PNG optionnelle et une sonnerie OGG/WAV optionnelle.
-- **Le carillon lui-même ne connaît ni les profils ni les presets** : il reçoit uniquement
+- **Le carillon lui-même ne connaît ni les profils** : il reçoit uniquement
   l’animation, la sonnerie et les réglages courants via le service.
-- Les **presets** sont uniquement un raccourci côté service défini dans `config.json`
-  (`presets[]` associant un nom affiché à un dossier de profil). Ils servaient auparavant au
-  sélecteur Home Assistant. Le sélecteur liste désormais directement tous les profils ; les
-  presets restent pour la compatibilité et l’exemple de configuration.

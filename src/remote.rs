@@ -1,7 +1,7 @@
 //! Operations on the doorbell over SSH: upload and apply a profile, play a sound,
 //! read the active state, download the current assets.
 
-use crate::config::{ApplyMethod, SfxPreset};
+use crate::config::{ApplyMethod, SfxRequest};
 use crate::errors::*;
 use crate::profile::{self, IpcRaw, Profile};
 use crate::ssh::{self, SshSession};
@@ -397,7 +397,7 @@ pub fn profile_upload_and_apply(
     }
 }
 
-pub fn sfx_upload_and_play(session: &SshSession, sfx: &SfxPreset, sounds_dir: &Path) -> AppResult {
+pub fn sfx_upload_and_play(session: &SshSession, sfx: &SfxRequest, sounds_dir: &Path) -> AppResult {
     let wd = Workdir::prepare(session, REMOTE_SFX_TMP)?;
 
     let local_path = utils::build_path(sounds_dir, &sfx.file);

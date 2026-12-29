@@ -38,7 +38,6 @@ fn apply_profile(
     profile_dir: &Path,
     load_error: &str,
     state_name: &str,
-    is_preset: bool,
 ) -> bool {
     let Some(mut p) = profile::load_from_dir(profile_dir) else {
         ctx.ha.set_error(ERROR_PROFILE_INVALID, load_error);
@@ -90,7 +89,6 @@ fn apply_profile(
     if let Err(e) = state::save(
         &mut profile_state,
         state_name,
-        is_preset,
         method,
         &ctx.state_dir,
     ) {
@@ -105,75 +103,7 @@ fn apply_profile(
     true
 }
 
-pub fn set_preset(ctx: &Ctx, payload: &str) {
-    if payload.is_empty() {
-        return;
-    }
-
-    ctx.ha.set_state("uploading");
-
-    let ok = match ctx.repo.resolve_preset(&ctx.cfg.presets, payload) {
-        Some(dir) => apply_profile(
-            ctx,
-            &dir,
-            &format!("Error loading profile.json for preset '{payload}'"),
-            payload,
-            true,
-        ),
-        None => {
-            ctx.ha.set_error(
-                ERROR_PROFILE_NOT_FOUND,
-                &format!("Profile directory for preset '{payload}' not found"),
-            );
-            false
-        }
-    };
-
-    if ok {
-        ctx.ha.set_last_applied_profile(payload);
-        ctx.ha.set_preset_selected(payload);
-        ctx.ha.set_custom_directory("");
-    }
-
-    ctx.ha.set_state("idle");
-}
-
-pub fn apply_custom(ctx: &Ctx, payload: &str) {
-    if payload.is_empty() {
-        return;
-    }
-
-    ctx.ha.set_state("uploading");
-
-    let dir = utils::build_path("./profiles", payload);
-
-    let ok = if !utils::directory_exists(&dir) {
-        ctx.ha.set_error(
-            ERROR_PROFILE_NOT_FOUND,
-            &format!("Custom profile '{payload}' not found"),
-        );
-        false
-    } else {
-        apply_profile(
-            ctx,
-            &dir,
-            &format!("Error loading profile.json for '{payload}'"),
-            payload,
-            false,
-        )
-    };
-
-    if ok {
-        ctx.ha.set_last_applied_profile(payload);
-        ctx.ha.set_preset_selected("none");
-    }
-
-    ctx.ha.set_state("idle");
-}
-
 /// Applies an explicit profile directory (used by the embedded web UI).
-/// Unlike `apply_custom` the directory is resolved against the configured
-/// profile repository, so it works from any working directory.
 pub fn apply_profile_dir(ctx: &Ctx, dir: &Path, dir_label: &str) {
     ctx.ha.set_state("uploading");
 
@@ -191,42 +121,24 @@ pub fn apply_profile_dir(ctx: &Ctx, dir: &Path, dir_label: &str) {
         dir,
         &format!("Error loading profile.json for '{dir_label}'"),
         dir_label,
-        false,
     ) {
         ctx.ha.set_last_applied_profile(dir_label);
-        ctx.ha.set_preset_selected("none");
         ctx.ha.set_profile_selected(dir_label);
-        ctx.ha.set_custom_directory(dir_label);
     }
 
     ctx.ha.set_state("idle");
 }
 
-/// Resolves a profile by directory name (web UI name) or preset display name.
+/// Resolves a profile by its directory name under `/profiles`.
 fn resolve_profile_dir(ctx: &Ctx, raw: &str) -> Option<(String, PathBuf)> {
     let raw = raw.trim();
     if raw.is_empty() {
         return None;
     }
-    if let Some((name, path)) = ctx
-        .repo
+    ctx.repo
         .list_profile_dirs()
         .into_iter()
         .find(|(name, _)| name.eq_ignore_ascii_case(raw))
-    {
-        return Some((name, path));
-    }
-    if let Some(path) = ctx.repo.resolve_preset(&ctx.cfg.presets, raw) {
-        let name = ctx
-            .cfg
-            .presets
-            .iter()
-            .find(|p| p.display_name.eq_ignore_ascii_case(raw))
-            .map(|p| p.directory.clone())
-            .unwrap_or_else(|| raw.to_string());
-        return Some((name, path));
-    }
-    None
 }
 
 /// Effective global ringtone volume: stored override, else last applied profile volume, else 100.
@@ -261,7 +173,6 @@ pub fn set_profile(ctx: &Ctx, payload: &str) {
             &dir,
             &format!("Error loading profile.json for '{dir_name}'"),
             &dir_name,
-            false,
         ),
         None => {
             ctx.ha.set_error(
@@ -310,7 +221,6 @@ pub fn set_ring_volume(ctx: &Ctx, payload: &str) {
                     &dir,
                     &format!("Error loading profile.json for '{dir_name}'"),
                     &dir_name,
-                    false,
                 ) {
                     ctx.ha.set_last_applied_profile(&dir_name);
                     ctx.ha.set_profile_selected(&dir_name);
@@ -325,7 +235,7 @@ pub fn set_ring_volume(ctx: &Ctx, payload: &str) {
 pub fn play_sound_file(ctx: &Ctx, file: &str, volume: i32) {
     ctx.ha.set_state("uploading");
 
-    let sfx = crate::config::SfxPreset {
+    let sfx = crate::config::SfxRequest {
         name: file.to_string(),
         key_name: file.to_string(),
         file: file.to_string(),
@@ -354,11 +264,9 @@ pub fn test_config(ctx: &Ctx, payload: &str) {
         Path::new("./test-profile"),
         "Error loading profile.json for test",
         "test-config",
-        false,
     ) {
         ctx.ha.set_last_applied_profile("test-config");
-        ctx.ha.set_preset_selected("none");
-        ctx.ha.set_custom_directory("");
+        ctx.ha.set_profile_selected("test-config");
     }
 
     ctx.ha.set_state("idle");
@@ -427,34 +335,6 @@ pub fn download_assets(ctx: &Ctx, payload: &str) {
     ctx.ha.set_state("idle");
 }
 
-pub fn play_sfx_preset(ctx: &Ctx, payload: &str) {
-    ctx.ha.set_sfx_preset_selected(payload);
-    ctx.ha.set_state("uploading");
-
-    match ctx
-        .cfg
-        .sfx_presets
-        .iter()
-        .find(|p| p.name.eq_ignore_ascii_case(payload))
-    {
-        None => ctx.ha.set_error(
-            ERROR_SFX_PRESET_NOT_FOUND,
-            &format!("SFX preset '{payload}' was not found"),
-        ),
-        Some(sfx) => {
-            if let Some(session) = connect(ctx) {
-                match remote::sfx_upload_and_play(&session, sfx, &ctx.sounds_dir) {
-                    Ok(()) => ctx.ha.clear_error(),
-                    Err(e) => ctx.ha.app_err(&e),
-                }
-            }
-        }
-    }
-
-    ctx.ha.set_sfx_preset_selected("none");
-    ctx.ha.set_state("idle");
-}
-
 pub fn validate_profile(ctx: &Ctx, _payload: &str) {
     ctx.ha.set_state("validating");
 
@@ -498,7 +378,7 @@ pub fn validate_profile(ctx: &Ctx, _payload: &str) {
 }
 
 pub fn reapply_last_profile(ctx: &Ctx, _payload: &str) {
-    ctx.ha.set_state("validating");
+    ctx.ha.set_state("uploading");
 
     let last = match state::load(&ctx.state_dir) {
         Ok(last) => last,
@@ -509,28 +389,31 @@ pub fn reapply_last_profile(ctx: &Ctx, _payload: &str) {
         }
     };
 
-    if last.is_preset {
-        set_preset(ctx, &last.profile_name);
-    } else if last.profile_name.eq_ignore_ascii_case("test-config") {
-        test_config(ctx, &last.profile_name);
-    } else {
-        apply_custom(ctx, &last.profile_name);
+    match resolve_profile_dir(ctx, &last.profile_name) {
+        Some((dir_name, dir)) => {
+            if apply_profile(
+                ctx,
+                &dir,
+                &format!("Error loading profile.json for '{dir_name}'"),
+                &dir_name,
+            ) {
+                ctx.ha.set_last_applied_profile(&dir_name);
+                ctx.ha.set_profile_selected(&dir_name);
+            }
+        }
+        None => ctx.ha.set_error(
+            ERROR_PROFILE_NOT_FOUND,
+            &format!("Profile '{}' not found", last.profile_name),
+        ),
     }
+
+    ctx.ha.set_state("idle");
 }
 
 /// Directory of the last applied profile, when it still exists locally.
 fn resolve_last_applied_dir(ctx: &Ctx) -> Option<(PathBuf, String)> {
     let last = state::load(&ctx.state_dir).ok()?;
-
-    let dir = if last.is_preset {
-        ctx.repo
-            .resolve_preset(&ctx.cfg.presets, &last.profile_name)
-    } else {
-        let d = utils::build_path(ctx.repo.base_dir(), &last.profile_name);
-        utils::directory_exists(&d).then_some(d)
-    };
-
-    dir.map(|d| (d, last.profile_name))
+    resolve_profile_dir(ctx, &last.profile_name).map(|(name, dir)| (dir, name))
 }
 
 /// Home Assistant "Sync from doorbell" button: pulls the doorbell's live state

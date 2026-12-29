@@ -279,7 +279,6 @@ async fn bootstrap(State(st): State<WebState>) -> Response {
         json!({
             "profileName": a.profile_name,
             "appliedAt": a.applied_at,
-            "isPreset": a.is_preset,
             "applyMethod": if a.apply_method == ApplyMethod::Ipc { "ipc" } else { "legacy" },
         })
     });
@@ -301,18 +300,6 @@ async fn bootstrap(State(st): State<WebState>) -> Response {
         "status": last_applied,
         "profiles": list_profiles(&st.profiles_dir),
         "ringVolume": command::global_ring_volume(ctx),
-        "presets": ctx.cfg.presets.iter().map(|p| json!({
-            "name": p.display_name,
-            "directory": p.directory,
-        })).collect::<Vec<_>>(),
-        "sfx": {
-            "defaultVolume": ctx.cfg.sfx_default_volume,
-            "presets": ctx.cfg.sfx_presets.iter().map(|p| json!({
-                "name": p.name,
-                "file": p.file,
-                "volume": p.volume,
-            })).collect::<Vec<_>>(),
-        },
         "sfxFiles": list_sound_files(&ctx.sounds_dir),
         "paths": {
             "configPath": st.config_path.display().to_string(),
@@ -346,25 +333,6 @@ fn validate_config_value(v: &Value) -> Option<String> {
         return Some("« ssh.host » doit être une chaîne de caractères".into());
     }
 
-    if let Some(p) = obj.get("presets") {
-        let arr = match p.as_array() {
-            Some(a) => a,
-            None => return Some("« presets » doit être une liste".into()),
-        };
-        for (i, item) in arr.iter().enumerate() {
-            let it = match item.as_object() {
-                Some(o) => o,
-                None => return Some(format!("Preset {} : objet invalide", i + 1)),
-            };
-            if !it.get("name").is_some_and(Value::is_string) {
-                return Some(format!("Preset {} : « name » requis", i + 1));
-            }
-            if !it.get("directory").is_some_and(Value::is_string) {
-                return Some(format!("Preset {} : « directory » requis", i + 1));
-            }
-        }
-    }
-
     if let Some(s) = obj.get("sfx") {
         let s = match s.as_object() {
             Some(o) => o,
@@ -373,24 +341,6 @@ fn validate_config_value(v: &Value) -> Option<String> {
         if let Some(dv) = s.get("defaultVolume") {
             if !dv.is_number() {
                 return Some("« sfx.defaultVolume » doit être un nombre".into());
-            }
-        }
-        if let Some(p) = s.get("presets") {
-            let arr = match p.as_array() {
-                Some(a) => a,
-                None => return Some("« sfx.presets » doit être une liste".into()),
-            };
-            for (i, item) in arr.iter().enumerate() {
-                let it = match item.as_object() {
-                    Some(o) => o,
-                    None => return Some(format!("SFX {} : objet invalide", i + 1)),
-                };
-                if !it.get("name").is_some_and(Value::is_string) {
-                    return Some(format!("SFX {} : « name » requis", i + 1));
-                }
-                if !it.get("file").is_some_and(Value::is_string) {
-                    return Some(format!("SFX {} : « file » requis", i + 1));
-                }
             }
         }
     }
@@ -455,6 +405,10 @@ async fn update_config(State(st): State<WebState>, Json(mut body): Json<Value>) 
         .map(String::from);
     if let Some(obj) = body.as_object_mut() {
         obj.remove("_recovery_code");
+        obj.remove("presets");
+        if let Some(sfx) = obj.get_mut("sfx").and_then(Value::as_object_mut) {
+            sfx.remove("presets");
+        }
     }
 
     if let Some(msg) = validate_config_value(&body) {
@@ -543,22 +497,6 @@ async fn delete_profile(State(st): State<WebState>, AxPath(name): AxPath<String>
         return json_err(StatusCode::NOT_FOUND, "Profil introuvable");
     }
 
-    if let Some(p) = st
-        .ctx
-        .cfg
-        .presets
-        .iter()
-        .find(|p| p.directory == name)
-    {
-        return json_err(
-            StatusCode::CONFLICT,
-            format!(
-                "Référencé par le preset « {} » — retirez-le de la configuration d'abord",
-                p.display_name
-            ),
-        );
-    }
-
     match std::fs::remove_dir_all(&path) {
         Ok(()) => {
             crate::ha::republish_discovery(&st.ctx);
@@ -606,21 +544,6 @@ async fn rename_profile(
     }
 
     if new_dir != name {
-        if let Some(p) = st
-            .ctx
-            .cfg
-            .presets
-            .iter()
-            .find(|p| p.directory == name)
-        {
-            return json_err(
-                StatusCode::CONFLICT,
-                format!(
-                    "Référencé par le preset « {} » — retirez-le de la configuration d'abord",
-                    p.display_name
-                ),
-            );
-        }
         let new_path = utils::build_path(&st.profiles_dir, &new_dir);
         if new_path.exists() {
             return json_err(StatusCode::CONFLICT, "Un profil avec ce nom existe déjà");
@@ -1298,22 +1221,6 @@ async fn delete_sound(State(st): State<WebState>, AxPath(file): AxPath<String>) 
         return json_err(StatusCode::BAD_REQUEST, "Nom de fichier invalide");
     }
 
-    if let Some(s) = st
-        .ctx
-        .cfg
-        .sfx_presets
-        .iter()
-        .find(|s| s.file.eq_ignore_ascii_case(&file))
-    {
-        return json_err(
-            StatusCode::CONFLICT,
-            format!(
-                "Référencé par le SFX « {} » — retirez-le dans la section Configuration d'abord",
-                s.name
-            ),
-        );
-    }
-
     let path = utils::build_path(&st.ctx.sounds_dir, &file);
     if !path.is_file() {
         return json_err(StatusCode::NOT_FOUND, "Fichier introuvable");
@@ -1329,13 +1236,6 @@ async fn delete_sound(State(st): State<WebState>, AxPath(file): AxPath<String>) 
 }
 
 // ---- Actions ----
-
-async fn action_preset(State(st): State<WebState>, Json(body): Json<Value>) -> Response {
-    let name = body.get("name").and_then(Value::as_str).unwrap_or("").to_string();
-    run_action(st, move |ctx| {
-        command::set_preset(ctx, &name);
-    }).await
-}
 
 async fn action_test(State(st): State<WebState>) -> Response {
     run_action(st, |ctx| {
@@ -1412,7 +1312,6 @@ pub fn run(ctx: Arc<Ctx>, config_path: PathBuf, profiles_dir: PathBuf, bind: &st
         .route("/api/sync/status", get(sync_status))
         .route("/api/sounds", post(upload_sound))
         .route("/api/sounds/{file}", get(stream_sound).delete(delete_sound))
-        .route("/api/actions/preset", post(action_preset))
         .route("/api/actions/test", post(action_test))
         .route("/api/actions/validate", post(action_validate))
         .route("/api/actions/reapply", post(action_reapply))
@@ -1469,8 +1368,7 @@ mod tests {
             "mqtt": { "host": "192.168.1.5", "port": 1883 },
             "ssh": { "host": "10.0.0.1" },
             "unifi": { "apply_method": "ipc" },
-            "presets": [{ "name": "Christmas", "directory": "christmas" }],
-            "sfx": { "defaultVolume": 75, "presets": [{ "name": "X", "file": "x.ogg" }] },
+            "sfx": { "defaultVolume": 75 },
         });
         assert_eq!(validate_config_value(&cfg), None);
     }
@@ -1485,19 +1383,13 @@ mod tests {
     }
 
     #[test]
-    fn rejects_bad_apply_method_and_presets() {
+    fn rejects_bad_apply_method() {
         let bad_method = json!({
             "mqtt": { "host": "h" }, "ssh": { "host": "d" },
             "unifi": { "apply_method": "nope" }
         });
         let m = validate_config_value(&bad_method).unwrap();
         assert!(m.contains("apply_method"));
-
-        let bad_preset = json!({
-            "mqtt": { "host": "h" }, "ssh": { "host": "d" },
-            "presets": [{ "name": "Christmas" }]
-        });
-        assert!(validate_config_value(&bad_preset).unwrap().contains("directory"));
     }
 
     #[test]

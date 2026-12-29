@@ -4,9 +4,7 @@
 
 La configuration est chargée depuis `/config/config.json`. Les variables d’environnement
 surchargent les valeurs JSON pour les réglages pris en charge. La configuration est lue au
-démarrage — redémarrez le conteneur après modification. `presets` ne peut pas être défini par
-variable d’environnement.
-
+démarrage — redémarrez le conteneur après modification. 
 ## Exemple complet `config.json`
 
 ```json
@@ -37,12 +35,7 @@ variable d’environnement.
   "unifi": {
     "apply_method": "ipc"
   },
-  "presets": [
-    { "name": "Christmas", "directory": "christmas" },
-    { "name": "New Years", "directory": "new_years" }
-  ],
   "sfx": {
-    "presets": [],
     "defaultVolume": 100
   }
 }
@@ -122,46 +115,10 @@ En cas de mise à jour depuis une version antérieure à v0.2.0 sans section `un
 utilise `legacy` pour préserver l’ancien comportement. `UNIF_APPLY_METHOD` force toujours la
 valeur.
 
-## Section Presets
+## Sons
 
-Les presets sont des raccourcis historiques du service associant un nom affiché à un dossier
-de profil :
-
-```json
-{ "name": "Christmas", "directory": "christmas" }
-```
-
-- `presets[].name` (requis) : nom affiché, normalisé sans tenir compte de la casse/espaces et
-  unique.
-- `presets[].directory` (requis) : dossier du profil dans `/profiles/`.
-
-Le sélecteur Home Assistant liste désormais **tous les profils** directement ; les presets
-restent pour la compatibilité et pour référencer les dossiers dans la config. Un profil
-référencé par un preset ne peut pas être renommé/supprimé dans l’UI tant qu’il n’est pas retiré
-de la config.
-
-## Section SFX (héritage)
-
-La lecture ponctuelle de sons (`playSound.sh`) reste configurable via `sfx.presets` :
-
-```json
-{
-  "sfx": {
-    "presets": [
-      { "name": "Hello", "file": "hello.ogg", "volume": 100 },
-      { "name": "Chime", "file": "chime.wav" }
-    ],
-    "defaultVolume": 75
-  }
-}
-```
-
-- `file` : nom de fichier dans `/sounds` (`.ogg` ou `.wav` uniquement).
-- `volume` : surcharge optionnelle (0–100) ; sinon `defaultVolume` est utilisé.
-- `defaultVolume` : 0–100, défaut 100.
-
-Les entités SFX ne sont plus exposées dans Home Assistant ; l’endpoint backend
-`POST /api/actions/sfx` reste disponible pour le dépannage.
+La lecture ponctuelle de sons utilise `/sounds` (`.ogg` / `.wav`) et l’ancien endpoint
+`POST /api/actions/sfx` ; `sfx.defaultVolume` définit son volume par défaut (0–100, défaut 100).
 
 ## Interface web
 
