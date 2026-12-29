@@ -115,17 +115,6 @@ fn list_profiles(root: &Path) -> Vec<Value> {
     out
 }
 
-fn list_sound_files(dir: &Path) -> Vec<String> {
-    let mut out: Vec<String> = list_files(dir)
-        .into_iter()
-        .filter(|f| {
-            utils::is_valid_filename(f, utils::FileClass::Sound).is_ok()
-        })
-        .collect();
-    out.sort();
-    out
-}
-
 fn slugify(s: &str) -> String {
     let mut out = String::new();
     for c in s.to_lowercase().chars() {
@@ -276,11 +265,7 @@ async fn bootstrap(State(st): State<WebState>) -> Response {
     let raw_config = utils::read_json_file(&st.config_path);
 
     let last_applied = state::load(&ctx.state_dir).ok().map(|a| {
-        json!({
-            "profileName": a.profile_name,
-            "appliedAt": a.applied_at,
-            "applyMethod": if a.apply_method == ApplyMethod::Ipc { "ipc" } else { "legacy" },
-        })
+        json!({ "profileName": a.profile_name })
     });
 
     let method = if ctx.cfg.apply_method == ApplyMethod::Ipc {
@@ -292,20 +277,12 @@ async fn bootstrap(State(st): State<WebState>) -> Response {
     json_ok(json!({
         "app": {
             "version": crate::APP_VERSION,
-            "instance": ctx.cfg.mqtt.instance,
-            "instanceHuman": ctx.cfg.mqtt.instance_human,
             "applyMethod": method,
         },
         "config": raw_config,
         "status": last_applied,
         "profiles": list_profiles(&st.profiles_dir),
         "ringVolume": command::global_ring_volume(ctx),
-        "sfxFiles": list_sound_files(&ctx.sounds_dir),
-        "paths": {
-            "configPath": st.config_path.display().to_string(),
-            "profilesDir": st.profiles_dir.display().to_string(),
-            "soundsDir": ctx.sounds_dir.display().to_string(),
-        },
     }))
 }
 
@@ -331,18 +308,6 @@ fn validate_config_value(v: &Value) -> Option<String> {
     };
     if !ssh.get("host").is_some_and(Value::is_string) {
         return Some("« ssh.host » doit être une chaîne de caractères".into());
-    }
-
-    if let Some(s) = obj.get("sfx") {
-        let s = match s.as_object() {
-            Some(o) => o,
-            None => return Some("« sfx » doit être un objet".into()),
-        };
-        if let Some(dv) = s.get("defaultVolume") {
-            if !dv.is_number() {
-                return Some("« sfx.defaultVolume » doit être un nombre".into());
-            }
-        }
     }
 
     if let Some(u) = obj.get("unifi") {
@@ -406,9 +371,7 @@ async fn update_config(State(st): State<WebState>, Json(mut body): Json<Value>) 
     if let Some(obj) = body.as_object_mut() {
         obj.remove("_recovery_code");
         obj.remove("presets");
-        if let Some(sfx) = obj.get_mut("sfx").and_then(Value::as_object_mut) {
-            sfx.remove("presets");
-        }
+        obj.remove("sfx");
     }
 
     if let Some(msg) = validate_config_value(&body) {
@@ -1116,15 +1079,14 @@ async fn sync_status(State(st): State<WebState>) -> Response {
     }
 
     match command::sync_statuses(&st.ctx) {
-        Ok((live_hash, profiles)) => {
-            let profiles: Vec<Value> = profiles
+        Ok(statuses) => {
+            let profiles: Vec<Value> = statuses
                 .into_iter()
                 .map(|(name, status)| json!({ "name": name, "status": status }))
                 .collect();
             json_ok(json!({
                 "supported": true,
                 "applyMethod": "ipc",
-                "liveHash": live_hash,
                 "profiles": profiles,
             }))
         }
@@ -1134,153 +1096,6 @@ async fn sync_status(State(st): State<WebState>) -> Response {
         )
             .into_response(),
     }
-}
-
-// ---- Sounds ----
-
-async fn upload_sound(State(st): State<WebState>, mut mp: Multipart) -> Response {
-    let mut filename: Option<String> = None;
-    let mut bytes: Option<Vec<u8>> = None;
-
-    while let Some(field) = mp
-        .next_field()
-        .await
-        .map_err(|_| json_err(StatusCode::BAD_REQUEST, "Upload mal formé"))
-        .ok()
-        .flatten()
-    {
-        match field.name() {
-            Some("file") => {
-                filename = field.file_name().map(String::from);
-                match field.bytes().await {
-                    Ok(b) => bytes = Some(b.to_vec()),
-                    Err(_) => return json_err(StatusCode::PAYLOAD_TOO_LARGE, "Fichier trop volumineux"),
-                }
-            }
-            _ => {}
-        }
-    }
-
-    let fname = filename.unwrap_or_default();
-    let data = match bytes {
-        Some(b) if !b.is_empty() => b,
-        _ => return json_err(StatusCode::BAD_REQUEST, "Fichier manquant"),
-    };
-
-    if let Err(e) = utils::is_valid_filename(&fname, utils::FileClass::Sound) {
-        return json_err(StatusCode::BAD_REQUEST, e.message);
-    }
-
-    let target = utils::build_path(&st.ctx.sounds_dir, &fname);
-    let suffix = format!(
-        "{:x}",
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0)
-    );
-    let tmp = utils::build_path(&st.ctx.sounds_dir, &format!(".{suffix}.{fname}"));
-
-    if !utils::directory_exists(&st.ctx.sounds_dir) {
-        utils::create_directory(&st.ctx.sounds_dir);
-    }
-
-    if std::fs::write(&tmp, &data).is_err() {
-        let _ = std::fs::remove_file(&tmp);
-        return json_err(StatusCode::INTERNAL_SERVER_ERROR, "Écriture du fichier impossible");
-    }
-
-    if let Err(e) = utils::is_valid_file(&tmp, utils::FileClass::Sound) {
-        let _ = std::fs::remove_file(&tmp);
-        return json_err(StatusCode::BAD_REQUEST, e.message);
-    }
-
-    if std::fs::rename(&tmp, &target).is_err() {
-        let _ = std::fs::remove_file(&tmp);
-        return json_err(StatusCode::INTERNAL_SERVER_ERROR, "Déplacement du fichier impossible");
-    }
-
-    json_ok(json!({ "ok": true, "file": fname }))
-}
-
-/// Streams a sound file from the sounds directory so the browser can preview it.
-async fn stream_sound(State(st): State<WebState>, AxPath(file): AxPath<String>) -> Response {
-    if utils::is_valid_filename(&file, utils::FileClass::Sound).is_err() {
-        return json_err(StatusCode::BAD_REQUEST, "Nom de fichier invalide");
-    }
-    let mime = if file.to_ascii_lowercase().ends_with(".wav") {
-        "audio/wav"
-    } else {
-        "audio/ogg"
-    };
-    serve_file(&utils::build_path(&st.ctx.sounds_dir, &file), mime)
-}
-
-async fn delete_sound(State(st): State<WebState>, AxPath(file): AxPath<String>) -> Response {
-    if utils::is_valid_filename(&file, utils::FileClass::Sound).is_err() {
-        return json_err(StatusCode::BAD_REQUEST, "Nom de fichier invalide");
-    }
-
-    let path = utils::build_path(&st.ctx.sounds_dir, &file);
-    if !path.is_file() {
-        return json_err(StatusCode::NOT_FOUND, "Fichier introuvable");
-    }
-
-    match std::fs::remove_file(&path) {
-        Ok(()) => json_ok(json!({ "ok": true })),
-        Err(e) => json_err(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Suppression impossible : {e}"),
-        ),
-    }
-}
-
-// ---- Actions ----
-
-async fn action_test(State(st): State<WebState>) -> Response {
-    run_action(st, |ctx| {
-        command::test_config(ctx, "test-config");
-    }).await
-}
-
-async fn action_validate(State(st): State<WebState>) -> Response {
-    run_action(st, |ctx| {
-        command::validate_profile(ctx, "");
-    }).await
-}
-
-async fn action_reapply(State(st): State<WebState>) -> Response {
-    run_action(st, |ctx| {
-        command::reapply_last_profile(ctx, "");
-    }).await
-}
-
-async fn action_download(State(st): State<WebState>) -> Response {
-    run_action(st, |ctx| {
-        command::download_assets(ctx, "download_assets");
-    }).await
-}
-
-async fn action_sync(State(st): State<WebState>) -> Response {
-    run_action(st, |ctx| {
-        command::sync_profile(ctx, "");
-    }).await
-}
-
-async fn action_sfx(State(st): State<WebState>, Json(body): Json<Value>) -> Response {
-    let file = body.get("file").and_then(Value::as_str).unwrap_or("").to_string();
-    if file.is_empty() {
-        return json_err(StatusCode::BAD_REQUEST, "Fichier requis");
-    }
-    let volume = body
-        .get("volume")
-        .and_then(Value::as_i64)
-        .unwrap_or(st.ctx.cfg.sfx_default_volume as i64)
-        .clamp(0, 100) as i32;
-
-    run_action(st, move |ctx| {
-        command::play_sound_file(ctx, &file, volume);
-    }).await
 }
 
 // ---- Server ----
@@ -1310,14 +1125,6 @@ pub fn run(ctx: Arc<Ctx>, config_path: PathBuf, profiles_dir: PathBuf, bind: &st
         .route("/api/profiles/{name}/apply", post(apply_profile))
         .route("/api/profiles/{name}/sync", post(pull_profile))
         .route("/api/sync/status", get(sync_status))
-        .route("/api/sounds", post(upload_sound))
-        .route("/api/sounds/{file}", get(stream_sound).delete(delete_sound))
-        .route("/api/actions/test", post(action_test))
-        .route("/api/actions/validate", post(action_validate))
-        .route("/api/actions/reapply", post(action_reapply))
-        .route("/api/actions/download", post(action_download))
-        .route("/api/actions/sync", post(action_sync))
-        .route("/api/actions/sfx", post(action_sfx))
         .with_state(state)
         .layer(DefaultBodyLimit::max(12 * 1024 * 1024));
 
@@ -1368,7 +1175,6 @@ mod tests {
             "mqtt": { "host": "192.168.1.5", "port": 1883 },
             "ssh": { "host": "10.0.0.1" },
             "unifi": { "apply_method": "ipc" },
-            "sfx": { "defaultVolume": 75 },
         });
         assert_eq!(validate_config_value(&cfg), None);
     }

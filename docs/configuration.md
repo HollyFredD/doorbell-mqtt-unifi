@@ -34,9 +34,6 @@ for supported settings. Configuration is read on startup — restart the contain
   },
   "unifi": {
     "apply_method": "ipc"
-  },
-  "sfx": {
-    "defaultVolume": 100
   }
 }
 ```
@@ -112,11 +109,6 @@ Values: `ipc` (recommended, default on new installs) or `legacy`.
 
 If upgrading from a version before v0.2.0 with no `unifi` section, the service defaults to
 `legacy` to preserve old behavior. `UNIF_APPLY_METHOD` always overrides it.
-
-## Sounds
-
-Ad-hoc sound playback uses `/sounds` (`.ogg` / `.wav`) and the legacy endpoint
-`POST /api/actions/sfx`; `sfx.defaultVolume` sets its default volume (0–100, default 100).
 
 ## Web interface
 

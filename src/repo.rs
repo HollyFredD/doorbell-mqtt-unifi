@@ -1,8 +1,7 @@
-//! The local profiles directory, profile listing and asset download folders.
+//! The local profiles directory and profile listing.
 
 use crate::utils;
 
-use chrono::{DateTime, Utc};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -59,58 +58,6 @@ impl ProfilesRepo {
         out
     }
 
-    /// `<profiles>/tmp/download_XXXXXX`
-    pub fn create_temp_profile_dir(&self) -> Option<PathBuf> {
-        let tmp = utils::build_path(&self.dir, "tmp");
-
-        if !utils::create_directory(&tmp) {
-            log_error!("Failed to create directory '{}'", tmp.display());
-            return None;
-        }
-
-        let prefix = format!("{}/download_", tmp.display());
-        utils::make_temp_dir(&prefix)
-            .map_err(|e| {
-                log_error!(
-                    "Failed to create temp directory for '{}XXXXXX': {}",
-                    prefix,
-                    e
-                )
-            })
-            .ok()
-    }
-
-    /// Moves a download to `<profiles>/downloads/<timestamp>` (or `partial/` when incomplete).
-    /// Returns the timestamp directory name and the final path.
-    pub fn rename_temp_profile_dir(
-        &self,
-        temp_dir: &Path,
-        time: &DateTime<Utc>,
-        partial: bool,
-    ) -> Option<(String, PathBuf)> {
-        let ts = utils::timestamp_dir(time);
-        let sub = if partial { "partial" } else { "downloads" };
-        let download_path = utils::build_path(&self.dir, sub);
-
-        if !utils::create_directory(&download_path) {
-            log_error!("Failed to create directory '{}'", download_path.display());
-            return None;
-        }
-
-        let final_path = utils::build_path(&download_path, &ts);
-
-        if let Err(e) = fs::rename(temp_dir, &final_path) {
-            log_error!(
-                "Failed to rename directory '{}' to '{}': {}",
-                temp_dir.display(),
-                final_path.display(),
-                e
-            );
-            return None;
-        }
-
-        Some((ts, final_path))
-    }
 }
 
 #[cfg(test)]

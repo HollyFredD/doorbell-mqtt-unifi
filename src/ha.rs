@@ -130,34 +130,6 @@ impl Ha {
         self.publish_sub("ring_volume/state", &volume.clamp(0, 100).to_string());
     }
 
-    pub fn set_custom_directory(&self, directory: &str) {
-        self.publish_sub("custom/directory", directory);
-    }
-
-    pub fn set_last_download(&self, directory: &str, path: &str, timestamp: &str) {
-        self.publish_sub("last_download/time/state", timestamp);
-        let attrs = json!({ "directory": directory, "full_path": path });
-        self.publish_sub("last_download/time/attributes", &attrs.to_string());
-    }
-
-    pub fn set_validate_profile(
-        &self,
-        state: &str,
-        profile: &str,
-        expected_hash: &str,
-        applied_hash: &str,
-        timestamp: &str,
-    ) {
-        self.publish_sub("profile_validation", state);
-        let attrs = json!({
-            "profile": profile,
-            "expected_hash": expected_hash,
-            "applied_hash": applied_hash,
-            "last_validated": timestamp,
-        });
-        self.publish_sub("profile_validation/attributes", &attrs.to_string());
-    }
-
     pub fn set_availability(&self, available: bool) {
         self.publish_sub("availability", if available { "online" } else { "offline" });
     }

@@ -1,7 +1,6 @@
-//! Operations on the doorbell over SSH: upload and apply a profile, play a sound,
-//! read the active state, download the current assets.
+//! Operations on the doorbell over SSH: upload and apply a profile, read the live state, sync it back.
 
-use crate::config::{ApplyMethod, SfxRequest};
+use crate::config::ApplyMethod;
 use crate::errors::*;
 use crate::profile::{self, IpcRaw, Profile};
 use crate::ssh::{self, SshSession};
@@ -12,7 +11,6 @@ use std::path::{Path, PathBuf};
 
 const LOCAL_TMP_ROOT: &str = "/tmp/doorbell-mqtt-unifi";
 const REMOTE_PROFILE_TMP: &str = "/tmp/doorbell-mqtt-unifi/profile";
-const REMOTE_SFX_TMP: &str = "/tmp/doorbell-mqtt-unifi/sfx";
 
 /// A local temp dir and a remote one, both cleaned on drop.
 struct Workdir<'a> {
@@ -397,32 +395,6 @@ pub fn profile_upload_and_apply(
     }
 }
 
-pub fn sfx_upload_and_play(session: &SshSession, sfx: &SfxRequest, sounds_dir: &Path) -> AppResult {
-    let wd = Workdir::prepare(session, REMOTE_SFX_TMP)?;
-
-    let local_path = utils::build_path(sounds_dir, &sfx.file);
-    utils::is_valid_file(&local_path, FileClass::Sound)
-        .map_err(|e| e.wrap(format!("Sound '{}' validation failed", sfx.file)))?;
-
-    if !session.upload(&local_path, wd.remote, 0o644) {
-        log_error!("Failed to upload '{}'", local_path.display());
-        return Err(AppError::new(
-            ERROR_PROFILE_UPLOAD_TRANSFER_FAILED,
-            format!("Failed to upload {}", sfx.file),
-        ));
-    }
-
-    let remote_path = format!("{}/{}", wd.remote, sfx.file);
-    if !session.run(&ssh::cmd_play_sfx(&remote_path, sfx.volume)) {
-        return Err(AppError::new(
-            ERROR_SFX_PLAY_COMMAND_FAILED,
-            format!("Failed to play {}", sfx.file),
-        ));
-    }
-
-    Ok(())
-}
-
 /// Current customAnimations / customSounds of the doorbell, read over IPC.
 pub fn fetch_state(session: &SshSession) -> AppResult<IpcRaw> {
     ipc_cli_pair(
@@ -560,43 +532,6 @@ fn commit_synced_assets(tmp_dir: &Path, profile_dir: &Path, p: &Profile) -> AppR
     }
 
     Ok(())
-}
-
-/// Downloads the doorbell's .conf files and the assets they reference into `tmp_dir`.
-pub fn profile_download_and_load(session: &SshSession, tmp_dir: &Path) -> Option<Profile> {
-    if !conf_download(session, tmp_dir) {
-        return None;
-    }
-
-    let mut p = Profile::default();
-
-    let lcm_conf = utils::build_path(tmp_dir, "ubnt_lcm_gui.conf");
-    if !profile::read_from_lcm_gui_conf(&lcm_conf, &mut p) {
-        log_error!("Error loading '{}' into profile", lcm_conf.display());
-        return None;
-    }
-
-    let sounds_conf = utils::build_path(tmp_dir, "ubnt_sounds_leds.conf");
-    if !profile::read_from_sounds_leds_conf(&sounds_conf, &mut p) {
-        log_error!("Error loading '{}' into profile", sounds_conf.display());
-        return None;
-    }
-
-    if !p.welcome.file.is_empty() {
-        let remote = format!("/etc/persistent/lcm/animation/{}.anim", p.welcome.file);
-        if !session.download(&remote, &utils::build_path(tmp_dir, &p.welcome.file)) {
-            return None;
-        }
-    }
-
-    if !p.ring_button.file.is_empty() {
-        let remote = format!("/etc/persistent/sounds/{}", p.ring_button.file);
-        if !session.download(&remote, &utils::build_path(tmp_dir, &p.ring_button.file)) {
-            return None;
-        }
-    }
-
-    Some(p)
 }
 
 #[cfg(test)]

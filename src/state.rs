@@ -1,13 +1,9 @@
-//! last_applied.json: what was applied last, and a hash of the doorbell state it
-//! produced so "Validate profile" can detect drift.
+//! last_applied.json: the name of the last applied profile.
 
-use crate::config::ApplyMethod;
 use crate::errors::*;
 use crate::utils;
 
 use serde_json::json;
-use sha2::{Digest, Sha256};
-use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
@@ -40,62 +36,6 @@ pub struct ProfileState {
 #[derive(Clone, Debug, PartialEq)]
 pub struct AppliedState {
     pub profile_name: String,
-    pub apply_method: ApplyMethod,
-    pub applied_at: i64,
-    pub hash: Option<String>,
-}
-
-impl ProfileState {
-    /// Sorts entries by guiId / soundStateName so that two equivalent states
-    /// hash identically regardless of order.
-    pub fn sort(&mut self) {
-        self.custom_animations.sort_by(|a, b| {
-            a.gui_id
-                .as_deref()
-                .unwrap_or("")
-                .cmp(b.gui_id.as_deref().unwrap_or(""))
-        });
-        self.custom_sounds.sort_by(|a, b| {
-            a.sound_state_name
-                .as_deref()
-                .unwrap_or("")
-                .cmp(b.sound_state_name.as_deref().unwrap_or(""))
-        });
-    }
-
-    /// SHA-256 over a canonical line per entry. Same input format as the C service,
-    /// so hashes saved by older versions still validate.
-    pub fn compute_hash(&self) -> String {
-        let b = |v: bool| if v { "1" } else { "0" };
-        let mut text = String::new();
-
-        for a in &self.custom_animations {
-            let _ = writeln!(
-                text,
-                "A|{}|{}|{}|{}|{}|{}",
-                a.gui_id.as_deref().unwrap_or(""),
-                a.file.as_deref().unwrap_or(""),
-                a.count,
-                a.duration_ms,
-                b(a.enable),
-                b(a.loop_)
-            );
-        }
-
-        for s in &self.custom_sounds {
-            let _ = writeln!(
-                text,
-                "S|{}|{}|{}|{}|{}",
-                s.sound_state_name.as_deref().unwrap_or(""),
-                s.file.as_deref().unwrap_or(""),
-                s.repeat_times,
-                s.volume,
-                b(s.enable)
-            );
-        }
-
-        format!("{:x}", Sha256::digest(text.as_bytes()))
-    }
 }
 
 fn last_applied_path(state_dir: &Path) -> std::path::PathBuf {
@@ -134,39 +74,16 @@ pub fn load(state_dir: &Path) -> AppResult<AppliedState> {
         .filter(|n| !n.is_empty())
         .ok_or_else(|| AppError::from_code(ERROR_STATE_PARSE_FAILED))?;
 
-    let apply_method = match utils::json_str(&root, "applyMethod") {
-        Some(m) if m.eq_ignore_ascii_case("ipc") => ApplyMethod::Ipc,
-        _ => ApplyMethod::Legacy,
-    };
-
     Ok(AppliedState {
         profile_name: profile_name.to_string(),
-        apply_method,
-        applied_at: utils::json_f64(&root, "appliedAt").map_or(0, |t| t as i64),
-        hash: utils::json_str(&root, "hash").map(str::to_string),
     })
 }
 
-/// Writes last_applied.json. With IPC the hash of `profile_state` is stored for later validation.
-pub fn save(
-    profile_state: &mut ProfileState,
-    profile_name: &str,
-    apply_method: ApplyMethod,
-    state_dir: &Path,
-) -> AppResult {
-    let hash = if apply_method == ApplyMethod::Ipc {
-        profile_state.sort();
-        profile_state.compute_hash()
-    } else {
-        String::new()
-    };
-
+/// Writes last_applied.json.
+pub fn save(profile_name: &str, state_dir: &Path) -> AppResult {
     let root = json!({
         "schemaVersion": 1,
         "profileName": profile_name,
-        "applyMethod": if apply_method == ApplyMethod::Ipc { "ipc" } else { "legacy" },
-        "appliedAt": chrono::Utc::now().timestamp(),
-        "hash": hash,
     });
 
     let path = last_applied_path(state_dir);
@@ -179,42 +96,11 @@ pub fn save(
         .is_ok();
 
     if !written {
-        log_warn!("Failed to write 'last_applied.json'; validation and state will be unavailable");
+        log_warn!("Failed to write 'last_applied.json'; state will not be restored");
         return Err(AppError::from_code(ERROR_STATE_FILE_WRITE_FAILED));
     }
 
     Ok(())
-}
-
-#[derive(Debug)]
-pub struct Comparison {
-    pub applied: AppliedState,
-    pub active_hash: String,
-    pub matches: bool,
-}
-
-/// Compares the doorbell's current state with the last applied one. Err when no
-/// comparison is possible (no state file, legacy apply, missing hash).
-pub fn compare(active_state: &mut ProfileState, state_dir: &Path) -> AppResult<Comparison> {
-    let applied = load(state_dir)?;
-
-    if applied.apply_method == ApplyMethod::Legacy {
-        return Err(AppError::from_code(ERROR_STATE_VALIDATION_UNAVAILABLE));
-    }
-
-    let Some(expected) = applied.hash.clone().filter(|h| !h.is_empty()) else {
-        return Err(AppError::from_code(ERROR_STATE_HASH_MISSING));
-    };
-
-    active_state.sort();
-    let active_hash = active_state.compute_hash();
-    let matches = active_hash == expected;
-
-    Ok(Comparison {
-        applied,
-        active_hash,
-        matches,
-    })
 }
 
 /// Older versions kept last_applied.json under <profiles>/.state/.
@@ -250,59 +136,15 @@ pub fn migrate_last_applied(profiles_dir: &Path, state_dir: &Path) {
 mod tests {
     use super::*;
 
-    fn sample() -> ProfileState {
-        ProfileState {
-            custom_animations: vec![Animation {
-                count: 60,
-                duration_ms: 1960,
-                enable: true,
-                file: Some("test.png".into()),
-                gui_id: Some("WELCOME".into()),
-                loop_: false,
-            }],
-            custom_sounds: vec![Sound {
-                enable: true,
-                file: Some("test.ogg".into()),
-                repeat_times: 1,
-                sound_state_name: Some("RING_BUTTON_PRESSED".into()),
-                volume: 100,
-            }],
-        }
-    }
-
     #[test]
-    fn hash_matches_c_format() {
-        // sha256 of "A|WELCOME|test.png|60|1960|1|0\nS|RING_BUTTON_PRESSED|test.ogg|1|100|1\n"
-        let expected = format!(
-            "{:x}",
-            Sha256::digest(
-                b"A|WELCOME|test.png|60|1960|1|0\nS|RING_BUTTON_PRESSED|test.ogg|1|100|1\n"
-            )
-        );
-        assert_eq!(sample().compute_hash(), expected);
-    }
-
-    #[test]
-    fn save_then_compare_round_trip() {
+    fn save_then_load_round_trip() {
         let dir = std::env::temp_dir().join(format!("doorbell-state-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
 
-        save(&mut sample(), "Christmas", ApplyMethod::Ipc, &dir).unwrap();
+        save("Christmas", &dir).unwrap();
 
         let applied = load(&dir).unwrap();
         assert_eq!(applied.profile_name, "Christmas");
-
-        let mut active = sample();
-        assert!(compare(&mut active, &dir).unwrap().matches);
-
-        active.custom_sounds[0].volume = 50;
-        assert!(!compare(&mut active, &dir).unwrap().matches);
-
-        save(&mut sample(), "Christmas", ApplyMethod::Legacy, &dir).unwrap();
-        assert_eq!(
-            compare(&mut sample(), &dir).unwrap_err().code,
-            ERROR_STATE_VALIDATION_UNAVAILABLE
-        );
 
         let _ = fs::remove_dir_all(&dir);
     }

@@ -121,65 +121,7 @@ fn read_conf(path: &Path) -> Option<Value> {
     root
 }
 
-/// Fills `out.welcome` from the WELCOME entry of ubnt_lcm_gui.conf.
-pub fn read_from_lcm_gui_conf(path: &Path, out: &mut Profile) -> bool {
-    let Some(root) = read_conf(path) else {
-        return false;
-    };
-
-    out.welcome = Welcome::default();
-
-    let items = root
-        .get("customAnimations")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten();
-    if let Some(item) = items
-        .filter(|i| i.is_object())
-        .find(|i| utils::json_str(i, "guiId") == Some("WELCOME"))
-    {
-        out.welcome.gui_id = "WELCOME".to_string();
-        out.welcome.file = str_or_empty(item, "file");
-        out.welcome.count = utils::json_int(item, "count").unwrap_or(1);
-        out.welcome.duration_ms = utils::json_int(item, "durationMs").unwrap_or(0);
-        out.welcome.enabled = utils::json_bool(item, "enable").unwrap_or(false);
-    }
-
-    true
-}
-
-/// Fills `out.ring_button` from the RING_BUTTON_PRESSED entry of ubnt_sounds_leds.conf.
-pub fn read_from_sounds_leds_conf(path: &Path, out: &mut Profile) -> bool {
-    let Some(root) = read_conf(path) else {
-        return false;
-    };
-
-    out.ring_button = RingButton {
-        repeat_times: 1,
-        volume: 100,
-        ..RingButton::default()
-    };
-
-    let items = root
-        .get("customSounds")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten();
-    if let Some(item) = items
-        .filter(|i| i.is_object())
-        .find(|i| utils::json_str(i, "soundStateName") == Some("RING_BUTTON_PRESSED"))
-    {
-        out.ring_button.sound_state_name = "RING_BUTTON_PRESSED".to_string();
-        out.ring_button.enabled = utils::json_bool(item, "enable").unwrap_or(false);
-        out.ring_button.file = str_or_empty(item, "file");
-        out.ring_button.repeat_times = utils::json_int(item, "repeatTimes").unwrap_or(1);
-        out.ring_button.volume = utils::json_int(item, "volume").unwrap_or(100);
-    }
-
-    true
-}
-
-/// Replaces `key` in the .conf at `in_path` (moved to the end, like the C service did) and writes `out_path`.
+/// Replaces `key` in the .conf at `in_path` (moved to the end) and writes `out_path`.
 fn patch_conf(in_path: &Path, out_path: &Path, key: &str, value: Value) -> bool {
     let Some(mut root) = read_conf(in_path) else {
         return false;

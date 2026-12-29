@@ -18,7 +18,6 @@ pub struct Ctx {
     pub ha: Ha,
     pub repo: ProfilesRepo,
     pub state_dir: PathBuf,
-    pub sounds_dir: PathBuf,
 }
 
 pub type Handler = fn(&Ctx, &str);
@@ -72,26 +71,17 @@ fn apply_profile(
         }
     };
 
-    let mut profile_state = state::ProfileState::default();
-    if method == ApplyMethod::Ipc {
-        match ipc_raw.as_ref().and_then(profile::parse_apply_response) {
-            Some(s) => profile_state = s,
-            None => {
-                ctx.ha.err(
-                    ERROR_STATE_PARSE_FAILED,
-                    "Failed to parse IPC state response. State will not survive restart of service",
-                );
-                return false;
-            }
-        }
+    if method == ApplyMethod::Ipc
+        && ipc_raw.as_ref().and_then(profile::parse_apply_response).is_none()
+    {
+        ctx.ha.err(
+            ERROR_STATE_PARSE_FAILED,
+            "Failed to parse IPC state response. State will not survive restart of service",
+        );
+        return false;
     }
 
-    if let Err(e) = state::save(
-        &mut profile_state,
-        state_name,
-        method,
-        &ctx.state_dir,
-    ) {
+    if let Err(e) = state::save(state_name, &ctx.state_dir) {
         ctx.ha.set_error(
             e.code,
             &format!("Failed to persist last_applied.json (profile={state_name}). State will not survive restart of service."),
@@ -232,207 +222,6 @@ pub fn set_ring_volume(ctx: &Ctx, payload: &str) {
 }
 
 /// Plays an ad-hoc sound file from the sounds directory (used by the embedded web UI).
-pub fn play_sound_file(ctx: &Ctx, file: &str, volume: i32) {
-    ctx.ha.set_state("uploading");
-
-    let sfx = crate::config::SfxRequest {
-        name: file.to_string(),
-        key_name: file.to_string(),
-        file: file.to_string(),
-        volume,
-    };
-
-    if let Some(session) = connect(ctx) {
-        match remote::sfx_upload_and_play(&session, &sfx, &ctx.sounds_dir) {
-            Ok(()) => ctx.ha.clear_error(),
-            Err(e) => ctx.ha.app_err(&e),
-        }
-    }
-
-    ctx.ha.set_state("idle");
-}
-
-pub fn test_config(ctx: &Ctx, payload: &str) {
-    if payload.is_empty() {
-        return;
-    }
-
-    ctx.ha.set_state("uploading");
-
-    if apply_profile(
-        ctx,
-        Path::new("./test-profile"),
-        "Error loading profile.json for test",
-        "test-config",
-    ) {
-        ctx.ha.set_last_applied_profile("test-config");
-        ctx.ha.set_profile_selected("test-config");
-    }
-
-    ctx.ha.set_state("idle");
-}
-
-pub fn download_assets(ctx: &Ctx, payload: &str) {
-    if payload.is_empty() {
-        return;
-    }
-
-    ctx.ha.set_state("downloading");
-
-    let now = chrono::Utc::now();
-
-    let Some(temp_dir) = ctx.repo.create_temp_profile_dir() else {
-        ctx.ha
-            .err(ERROR_PROFILE_DOWNLOAD_FAILED, "Failed to create temp path");
-        ctx.ha.set_state("idle");
-        return;
-    };
-
-    let downloaded = (|| {
-        let session = connect(ctx)?;
-
-        let Some(p) = remote::profile_download_and_load(&session, &temp_dir) else {
-            ctx.ha.err(
-                ERROR_PROFILE_DOWNLOAD_FAILED,
-                "Failed to download profile assets",
-            );
-            return None;
-        };
-
-        let profile_json = utils::build_path(&temp_dir, "profile.json");
-        if !profile::write_to_file(&profile_json, &p) {
-            ctx.ha.set_error(
-                ERROR_PROFILE_DOWNLOAD_FAILED,
-                &format!("Failed to write {}", profile_json.display()),
-            );
-            return None;
-        }
-
-        Some(())
-    })()
-    .is_some();
-
-    match ctx
-        .repo
-        .rename_temp_profile_dir(&temp_dir, &now, !downloaded)
-    {
-        Some((final_dir, final_path)) => {
-            if downloaded {
-                ctx.ha.clear_error();
-            }
-            ctx.ha.set_last_download(
-                &final_dir,
-                &final_path.to_string_lossy(),
-                &utils::iso_timestamp(&now),
-            );
-        }
-        None => ctx.ha.err(
-            ERROR_PROFILE_DOWNLOAD_FAILED,
-            "Failed to rename download temp path",
-        ),
-    }
-
-    ctx.ha.set_state("idle");
-}
-
-pub fn validate_profile(ctx: &Ctx, _payload: &str) {
-    ctx.ha.set_state("validating");
-
-    let ts = utils::iso_timestamp(&chrono::Utc::now());
-
-    if ctx.cfg.apply_method == ApplyMethod::Legacy {
-        ctx.ha.set_state("idle");
-        ctx.ha.set_validate_profile("unsupported", "", "", "", &ts);
-        return;
-    }
-
-    if let Some(session) = connect(ctx) {
-        match remote::fetch_state(&session) {
-            Err(e) => {
-                ctx.ha.err(e.code, "Failed to fetch active IPC state");
-                ctx.ha.set_validate_profile("unknown", "", "", "", &ts);
-            }
-            Ok(raw) => match profile::parse_validate_response(&raw) {
-                None => ctx
-                    .ha
-                    .err(ERROR_STATE_PARSE_FAILED, "Failed to parse IPC response"),
-                Some(mut active) => match state::compare(&mut active, &ctx.state_dir) {
-                    Ok(c) => {
-                        let expected = c.applied.hash.as_deref().unwrap_or("");
-                        let result = if c.matches { "match" } else { "mismatch" };
-                        ctx.ha.set_validate_profile(
-                            result,
-                            &c.applied.profile_name,
-                            expected,
-                            &c.active_hash,
-                            &ts,
-                        );
-                    }
-                    Err(_) => ctx.ha.set_validate_profile("unknown", "", "", "", &ts),
-                },
-            },
-        }
-    }
-
-    ctx.ha.set_state("idle");
-}
-
-pub fn reapply_last_profile(ctx: &Ctx, _payload: &str) {
-    ctx.ha.set_state("uploading");
-
-    let last = match state::load(&ctx.state_dir) {
-        Ok(last) => last,
-        Err(e) => {
-            ctx.ha.err(e.code, "Failed to load last_applied.json");
-            ctx.ha.set_state("idle");
-            return;
-        }
-    };
-
-    match resolve_profile_dir(ctx, &last.profile_name) {
-        Some((dir_name, dir)) => {
-            if apply_profile(
-                ctx,
-                &dir,
-                &format!("Error loading profile.json for '{dir_name}'"),
-                &dir_name,
-            ) {
-                ctx.ha.set_last_applied_profile(&dir_name);
-                ctx.ha.set_profile_selected(&dir_name);
-            }
-        }
-        None => ctx.ha.set_error(
-            ERROR_PROFILE_NOT_FOUND,
-            &format!("Profile '{}' not found", last.profile_name),
-        ),
-    }
-
-    ctx.ha.set_state("idle");
-}
-
-/// Directory of the last applied profile, when it still exists locally.
-fn resolve_last_applied_dir(ctx: &Ctx) -> Option<(PathBuf, String)> {
-    let last = state::load(&ctx.state_dir).ok()?;
-    resolve_profile_dir(ctx, &last.profile_name).map(|(name, dir)| (dir, name))
-}
-
-/// Home Assistant "Sync from doorbell" button: pulls the doorbell's live state
-/// into the last applied profile.
-pub fn sync_profile(ctx: &Ctx, _payload: &str) {
-    ctx.ha.set_state("syncing");
-
-    match resolve_last_applied_dir(ctx) {
-        Some((dir, name)) => sync_profile_dir(ctx, &dir, &name),
-        None => {
-            ctx.ha.set_error(
-                ERROR_PROFILE_NOT_FOUND,
-                "No previously applied profile to sync into",
-            );
-            ctx.ha.set_state("idle");
-        }
-    }
-}
-
 /// Pulls the doorbell's current profile (live config + assets) into the given
 /// named profile directory. IPC only, like validation.
 pub fn sync_profile_dir(ctx: &Ctx, dir: &Path, label: &str) {
@@ -478,14 +267,11 @@ pub fn sync_profile_dir(ctx: &Ctx, dir: &Path, label: &str) {
 }
 
 /// Compares each named local profile against the doorbell's live IPC state.
-/// Returns the live state hash and, per profile, whether it matches.
-/// Err when the live state cannot be read (SSH, parsing).
-pub fn sync_statuses(ctx: &Ctx) -> AppResult<(String, Vec<(String, String)>)> {
+/// Returns, per profile, whether it matches. Err when the live state cannot be read.
+pub fn sync_statuses(ctx: &Ctx) -> AppResult<Vec<(String, String)>> {
     let session = connect(ctx).ok_or_else(|| AppError::from_code(ERROR_SSH_CONNECTION_FAILED))?;
 
-    let mut live = remote::fetch_profile_state(&session)?;
-    live.sort();
-    let live_hash = live.compute_hash();
+    let live = remote::fetch_profile_state(&session)?;
 
     let mut out = Vec::new();
     for (name, dir) in ctx.repo.list_profile_dirs() {
@@ -500,5 +286,5 @@ pub fn sync_statuses(ctx: &Ctx) -> AppResult<(String, Vec<(String, String)>)> {
         out.push((name, status.to_string()));
     }
 
-    Ok((live_hash, out))
+    Ok(out)
 }

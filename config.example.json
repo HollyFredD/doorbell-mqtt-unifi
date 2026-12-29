@@ -22,8 +22,5 @@
   },
   "unifi": {
     "apply_method": "ipc"
-  },
-  "sfx": {
-    "defaultVolume": 100
   }
 }

@@ -330,11 +330,6 @@ pub fn cmd_ipc_cli_cfg(target: &str, function: &str, config: &str) -> String {
     format!("ubnt_ipc_cli -T={target} -f=ubnt_ipc_cli -n={function} -p={config} -r=1 -F=- -z")
 }
 
-pub fn cmd_play_sfx(sfx_file_path: &str, volume: i32) -> String {
-    format!(
-        "/usr/local/bin/playSound.sh '{sfx_file_path}' -v {volume}; rc=$?; rm -f -- '{sfx_file_path}'; exit $rc"
-    )
-}
 
 fn is_safe_single_quoted(s: &str) -> bool {
     !s.is_empty() && !s.contains(['\'', '\n', '\r'])

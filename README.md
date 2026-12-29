@@ -58,7 +58,6 @@ services:
     volumes:
       - ./config:/config
       - ./profiles:/profiles
-      - ./sounds:/sounds
 ```
 
 Start with `docker compose up -d`, then open **`http://<docker-host>:8080`**.

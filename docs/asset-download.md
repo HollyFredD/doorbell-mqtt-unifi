@@ -40,10 +40,3 @@ The **📦 Import / export** button lets you:
 
 This is the simplest way to back up or share a complete profile (image + ringtone + volume
 and animation settings).
-
-## Legacy asset download endpoint
-
-The old snapshot action (download assets into `/profiles/downloads/YYYYMMDD_HHMMSS`, or
-`/profiles/partial/...` on failure, with the `.conf` files for reference) is still available
-via `POST /api/actions/download` for troubleshooting. Normal use should prefer **Read from
-doorbell** (creates a ready-to-use profile) or **Export** (`.carillon` package).

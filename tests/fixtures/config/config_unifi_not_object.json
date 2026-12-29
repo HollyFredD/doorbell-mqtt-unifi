@@ -20,19 +20,5 @@
     "username": "ubnt",
     "password_env": "UNIFI_PROTECT_RECOVERY_CODE"
   },
-  "unifi": "ipc",
-  "presets": [
-    { 
-        "name": "Christmas",
-        "directory": "christmas"
-    },
-    {
-        "name": "New Years",
-        "directory": "new_years"
-    },
-    {
-        "name": "St. Patrick's Day",
-        "directory": "st_pats"
-    }
-  ]
+  "unifi": "ipc"
 }

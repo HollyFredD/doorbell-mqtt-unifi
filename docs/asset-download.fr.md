@@ -43,10 +43,3 @@ Le bouton **📦 Importer / exporter** permet de :
 
 C’est le moyen le plus simple de sauvegarder ou partager un profil complet (image + sonnerie
 + réglages de volume et d’animation).
-
-## Ancien endpoint de téléchargement d’assets
-
-L’ancienne action d’instantané (téléchargement dans `/profiles/downloads/YYYYMMDD_HHMMSS`,
-ou `/profiles/partial/...` en cas d’échec, avec les fichiers `.conf` de référence) reste
-disponible via `POST /api/actions/download` pour le dépannage. En usage normal, préférez
-**Lire le carillon** (crée un profil prêt à l’emploi) ou **Exporter** (paquet `.carillon`).

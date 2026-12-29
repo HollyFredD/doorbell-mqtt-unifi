@@ -27,12 +27,10 @@ COPY --from=builder /build/target/release/doorbell-mqtt-unifi /app/doorbell-mqtt
 
 COPY config.example.json /defaults/config.json
 
-COPY test-profile/ /app/test-profile/
-
 COPY docker-entrypoint.sh /entrypoint.sh
 COPY docker-config.sh /usr/local/bin/config
 RUN chmod +x /entrypoint.sh /usr/local/bin/config
 
-VOLUME ["/config", "/profiles", "/sounds"]
+VOLUME ["/config", "/profiles"]
 
 ENTRYPOINT ["/entrypoint.sh"]

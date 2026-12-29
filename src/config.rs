@@ -1,4 +1,4 @@
-use crate::utils::{self, FileClass};
+use crate::utils;
 
 use serde_json::{Value, json};
 use std::path::Path;
@@ -42,20 +42,11 @@ pub struct SshConfig {
     pub password_env: String,
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub struct SfxRequest {
-    pub name: String,
-    pub key_name: String,
-    pub file: String,
-    pub volume: i32,
-}
-
 #[derive(Clone, Debug)]
 pub struct Config {
     pub mqtt: MqttConfig,
     pub ssh: SshConfig,
     pub apply_method: ApplyMethod,
-    pub sfx_default_volume: i32,
 }
 
 #[derive(PartialEq)]
@@ -408,22 +399,12 @@ pub fn load(path: &Path) -> Option<Config> {
     };
     let ssh = load_ssh(ssh)?;
 
-    let default_sfx = json!({ "defaultVolume": 100 });
-    let sfx = match utils::get_ci(&root, "sfx") {
-        Some(s) if s.is_object() => s,
-        _ => {
-            log_warn!("Missing or invalid 'sfx' section in '{}'.", path.display());
-            &default_sfx
-        }
-    };
-    let sfx_default_volume = int_setting(sfx, "defaultVolume", "SFX_DEFAULT_VOLUME", 100);
     log_info!("Configuration loaded successfully from {}", path.display());
 
     Some(Config {
         mqtt,
         ssh,
         apply_method,
-        sfx_default_volume,
     })
 }
 

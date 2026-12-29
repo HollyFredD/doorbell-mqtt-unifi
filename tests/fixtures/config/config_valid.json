@@ -22,19 +22,5 @@
   },
   "unifi": {
     "apply_method": "ipc"
-  },
-  "presets": [
-    { 
-        "name": "Christmas",
-        "directory": "christmas"
-    },
-    {
-        "name": "New Years",
-        "directory": "new_years"
-    },
-    {
-        "name": "St. Patrick's Day",
-        "directory": "st_pats"
-    }
-  ]
+  }
 }

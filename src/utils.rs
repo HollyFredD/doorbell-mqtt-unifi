@@ -1,6 +1,5 @@
 use crate::errors::*;
 
-use chrono::{DateTime, Utc};
 use md5::{Digest, Md5};
 use serde_json::Value;
 use std::fs::{self, File};
@@ -258,16 +257,6 @@ pub fn to_human_readable(input: &str) -> String {
 }
 
 /// "YYYYMMDD_HHMMSS" (UTC).
-pub fn timestamp_dir(t: &DateTime<Utc>) -> String {
-    t.format("%Y%m%d_%H%M%S").to_string()
-}
-
-/// ISO 8601, e.g. "2024-06-01T12:34:56Z".
-pub fn iso_timestamp(t: &DateTime<Utc>) -> String {
-    t.format("%Y-%m-%dT%H:%M:%SZ").to_string()
-}
-
-/// mkdir, logging like the service always has; an existing directory is fine.
 pub fn create_directory(path: &Path) -> bool {
     match fs::create_dir(path) {
         Ok(()) => {
@@ -378,20 +367,11 @@ pub fn json_int(obj: &Value, key: &str) -> Option<i32> {
     obj.get(key)?.as_f64().map(|f| f as i32)
 }
 
-pub fn json_f64(obj: &Value, key: &str) -> Option<f64> {
-    obj.get(key)?.as_f64()
-}
-
 pub fn json_bool(obj: &Value, key: &str) -> Option<bool> {
     obj.get(key)?.as_bool()
 }
 
 /// Trimmed and lowercased string value; None when missing, not a string or blank.
-pub fn json_str_normalized(obj: &Value, key: &str) -> Option<String> {
-    let is_space = |c: char| matches!(c, ' ' | '\t' | '\n' | '\x0b' | '\x0c' | '\r');
-    let s = json_str(obj, key)?.trim_matches(is_space);
-    (!s.is_empty()).then(|| s.to_ascii_lowercase())
-}
 
 #[cfg(test)]
 mod tests {
@@ -466,17 +446,6 @@ mod tests {
         assert_eq!(json_str(&obj, "file"), Some("a.png"));
         assert_eq!(json_str(&obj, "guiId"), None);
         assert_eq!(json_str(&obj, "count"), None);
-    }
-
-    #[test]
-    fn json_str_normalized_cases() {
-        assert_eq!(
-            json_str_normalized(&json!({"name": "Christmas    "}), "name").as_deref(),
-            Some("christmas")
-        );
-        assert_eq!(json_str_normalized(&json!({"name": ""}), "name"), None);
-        assert_eq!(json_str_normalized(&json!({"name": "  "}), "name"), None);
-        assert_eq!(json_str_normalized(&json!({}), "name"), None);
     }
 
     #[test]

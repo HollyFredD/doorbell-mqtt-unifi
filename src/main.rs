@@ -123,7 +123,6 @@ fn main() {
     let config_path = env_path("DOORBELL_CONFIG_PATH", "/config/config.json");
     let state_dir = env_path("DOORBELL_STATE_DIR", "/config/state");
     let profiles_dir = env_path("DOORBELL_PROFILES_DIR", "/profiles");
-    let sounds_dir = env_path("DOORBELL_SOUNDS_DIR", "/sounds");
 
     state::migrate_last_applied(&profiles_dir, &state_dir);
 
@@ -159,7 +158,6 @@ fn main() {
         cfg,
         repo,
         state_dir,
-        sounds_dir,
     });
 
     // Embedded web interface: configures the doorbell from a phone or desktop

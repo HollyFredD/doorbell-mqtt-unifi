@@ -33,7 +33,6 @@ docker run -d \
   -e UNIFI_PROTECT_RECOVERY_CODE=your_recovery_code \
   -v /path/to/doorbell-mqtt-unifi/config:/config \
   -v /path/to/doorbell-mqtt-unifi/profiles:/profiles \
-  -v /path/to/doorbell-mqtt-unifi/sounds:/sounds \
   ghcr.io/hollyfredd/doorbell-mqtt-unifi:latest
 ```
 

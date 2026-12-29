@@ -13,7 +13,6 @@
 //!   4100-4199  Profile upload
 //!   4200-4299  Profile apply
 //!   4300-4399  Remote filesystem
-//!   4400-4499  SFX
 //!   5000-5099  State
 //!
 //! Keep generic utility and validation codes reusable and let callers provide
@@ -117,12 +116,6 @@ error_codes! {
     4300 ERROR_REMOTE_PATH_INVALID "Remote path is invalid or missing"
     4301 ERROR_REMOTE_DISK_FULL "Remote device is out of storage space"
 
-    // SFX
-    4400 ERROR_SFX_FAILED "SFX operation failed"
-    4402 ERROR_SFX_VOLUME_INVALID "SFX volume is invalid"
-    4403 ERROR_SFX_UPLOAD_FAILED "SFX upload failed"
-    4404 ERROR_SFX_PLAY_COMMAND_FAILED "SFX play command failed"
-
     // State
     5000 ERROR_STATE_FAILED "State operation failed"
     5001 ERROR_STATE_SAVE_FAILED "Failed to save state file"
@@ -132,10 +125,6 @@ error_codes! {
     5005 ERROR_STATE_FILE_READ_FAILED "Failed to read state file"
     5006 ERROR_STATE_FILE_WRITE_FAILED "Failed to write state file"
     5007 ERROR_STATE_PARSE_FAILED "Failed to parse state JSON"
-    5008 ERROR_STATE_HASH_FAILED "Failed to compute state hash"
-    5009 ERROR_STATE_COMPARE_FAILED "State comparison failed"
-    5010 ERROR_STATE_VALIDATION_UNAVAILABLE "State validation unavailable"
-    5011 ERROR_STATE_HASH_MISSING "State hash missing for comparison"
 }
 
 fn find(code: i32) -> Option<&'static (i32, &'static str, &'static str)> {

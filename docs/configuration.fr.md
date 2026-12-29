@@ -34,9 +34,6 @@ démarrage — redémarrez le conteneur après modification.
   },
   "unifi": {
     "apply_method": "ipc"
-  },
-  "sfx": {
-    "defaultVolume": 100
   }
 }
 ```
@@ -114,11 +111,6 @@ Valeurs : `ipc` (recommandé, défaut sur les nouvelles installations) ou `legac
 En cas de mise à jour depuis une version antérieure à v0.2.0 sans section `unifi`, le service
 utilise `legacy` pour préserver l’ancien comportement. `UNIF_APPLY_METHOD` force toujours la
 valeur.
-
-## Sons
-
-La lecture ponctuelle de sons utilise `/sounds` (`.ogg` / `.wav`) et l’ancien endpoint
-`POST /api/actions/sfx` ; `sfx.defaultVolume` définit son volume par défaut (0–100, défaut 100).
 
 ## Interface web
 
