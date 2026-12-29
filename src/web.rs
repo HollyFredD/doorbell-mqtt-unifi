@@ -480,7 +480,7 @@ async fn delete_profile(State(st): State<WebState>, AxPath(name): AxPath<String>
         return json_err(
             StatusCode::CONFLICT,
             format!(
-                "Référencé par le preset « {} » — retirez-le dans la section Configuration d'abord",
+                "Référencé par le preset « {} » — retirez-le de la configuration d'abord",
                 p.display_name
             ),
         );
@@ -493,6 +493,85 @@ async fn delete_profile(State(st): State<WebState>, AxPath(name): AxPath<String>
             format!("Suppression impossible : {e}"),
         ),
     }
+}
+
+/// Renames a profile directory and keeps last_applied.json in sync when the
+/// renamed profile was the last applied one.
+async fn rename_profile(
+    State(st): State<WebState>,
+    AxPath(name): AxPath<String>,
+    Json(body): Json<Value>,
+) -> Response {
+    if !utils::is_valid_directory_name(&name) || is_system_dir(&name) {
+        return json_err(StatusCode::BAD_REQUEST, "Nom de profil invalide");
+    }
+    let old_path = utils::build_path(&st.profiles_dir, &name);
+    if !old_path.is_dir() {
+        return json_err(StatusCode::NOT_FOUND, "Profil introuvable");
+    }
+
+    let new_name = body
+        .get("name")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .unwrap_or("");
+    if new_name.is_empty() {
+        return json_err(StatusCode::BAD_REQUEST, "Le nom du profil est requis");
+    }
+    let new_dir = slugify(new_name);
+    if new_dir.is_empty() {
+        return json_err(
+            StatusCode::BAD_REQUEST,
+            "Le nom doit contenir au moins une lettre ou un chiffre",
+        );
+    }
+    if !utils::is_valid_directory_name(&new_dir) || is_system_dir(&new_dir) {
+        return json_err(StatusCode::BAD_REQUEST, "Nom de dossier invalide");
+    }
+
+    if new_dir != name {
+        if let Some(p) = st
+            .ctx
+            .cfg
+            .presets
+            .iter()
+            .find(|p| p.directory == name)
+        {
+            return json_err(
+                StatusCode::CONFLICT,
+                format!(
+                    "Référencé par le preset « {} » — retirez-le de la configuration d'abord",
+                    p.display_name
+                ),
+            );
+        }
+        let new_path = utils::build_path(&st.profiles_dir, &new_dir);
+        if new_path.exists() {
+            return json_err(StatusCode::CONFLICT, "Un profil avec ce nom existe déjà");
+        }
+        if let Err(e) = std::fs::rename(&old_path, &new_path) {
+            return json_err(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Renommage impossible : {e}"),
+            );
+        }
+
+        let state_path = utils::build_path(&st.ctx.state_dir, "last_applied.json");
+        if let Some(mut root) = utils::read_json_file(&state_path) {
+            if root.get("profileName").and_then(Value::as_str) == Some(name.as_str()) {
+                if let Some(obj) = root.as_object_mut() {
+                    obj.insert("profileName".to_string(), json!(new_dir.clone()));
+                }
+                if let Ok(text) = serde_json::to_string_pretty(&root) {
+                    let _ = std::fs::write(&state_path, text);
+                }
+            }
+        }
+    }
+
+    let dir = utils::build_path(&st.profiles_dir, &new_dir);
+    let p = profile::load_from_dir(&dir).unwrap_or_else(default_profile);
+    json_ok(profile_to_value(&new_dir, &p, list_files(&dir)))
 }
 
 async fn update_metadata(
@@ -959,6 +1038,7 @@ pub fn run(ctx: Arc<Ctx>, config_path: PathBuf, profiles_dir: PathBuf, bind: &st
         .route("/api/config", put(update_config))
         .route("/api/profiles", post(create_profile))
         .route("/api/profiles/{name}", delete(delete_profile))
+        .route("/api/profiles/{name}/rename", put(rename_profile))
         .route("/api/profiles/{name}/metadata", put(update_metadata))
         .route("/api/profiles/{name}/upload", post(upload_asset))
         .route("/api/profiles/{name}/image", get(profile_image))
