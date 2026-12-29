@@ -139,7 +139,8 @@ Use **📦 Import / export** in the web UI to download the current profile as a 
 - [Home Assistant integration](docs/home-assistant.md)
 - [Getting started / troubleshooting](docs/getting-started.md)
 - [Reading from doorbell & packages](docs/asset-download.md)
+- [Release notes 1.1](docs/release-notes-1.1.md)
 
 ## License
 
-MIT — see [LICENSE](LICENSE). This is a fork of ChrisHansenTech's Doorbell MQTT UniFi project, now maintained as **Unifi G4 Doorbell manager** (v1.0.0).
+MIT — see [LICENSE](LICENSE). This is a fork of ChrisHansenTech's Doorbell MQTT UniFi project, now maintained as **Unifi G4 Doorbell manager** (v1.1.0).

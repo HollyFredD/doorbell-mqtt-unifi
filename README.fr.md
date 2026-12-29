@@ -139,7 +139,8 @@ Utilisez **📦 Importer / exporter** dans l’interface web pour télécharger 
 - [Intégration Home Assistant](docs/home-assistant.fr.md)
 - [Prise en main / dépannage](docs/getting-started.fr.md)
 - [Lecture carillon & paquets](docs/asset-download.fr.md)
+- [Notes de version 1.1](docs/release-notes-1.1.fr.md)
 
 ## Licence
 
-MIT — voir [LICENSE](LICENSE). Fork du projet Doorbell MQTT UniFi de ChrisHansenTech, maintenu sous le nom **Unifi G4 Doorbell manager** (v1.0.0).
+MIT — voir [LICENSE](LICENSE). Fork du projet Doorbell MQTT UniFi de ChrisHansenTech, maintenu sous le nom **Unifi G4 Doorbell manager** (v1.1.0).
