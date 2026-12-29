@@ -369,9 +369,16 @@ function closeModal(){
   $('#modal').classList.remove('open');
   $('#modal-box').innerHTML='';
   document.body.style.overflow='';
+  toolGen++;
   if(toolPreviewTimer){ clearInterval(toolPreviewTimer); toolPreviewTimer=null; }
   toolImages.forEach(i=>{ if(i.url) URL.revokeObjectURL(i.url); });
   toolImages = [];
+  if(toolVideo){
+    try{ toolVideo.el.pause(); }catch(e){}
+    if(toolVideo.url) URL.revokeObjectURL(toolVideo.url);
+    toolVideo = null;
+  }
+  toolFrames = [];
 }
 
 /* ---------- profile selection / pending ---------- */
@@ -870,12 +877,15 @@ function openSettings(){
 
 /* ---------- image tool ---------- */
 let toolImages = [];      // {img, url, name, width, height}
+let toolVideo = null;     // {el, url, name, width, height, duration}
 let toolPreviewTimer = null;
 let toolFrames = [];      // {img, sx, sy, sw, sh}
 let toolDur = 3;
-let toolFit = 'cover';
+let toolFit = 'contain';
 let toolBg = '#000000';
 let toolCurrent = 0;
+let toolGen = 0;
+let toolBusy = false;
 
 function imageDimensions(file){
   return new Promise((resolve,reject)=>{
@@ -895,6 +905,49 @@ function loadImageFile(file){
     img.src = url;
   });
 }
+function isVideoFile(file){
+  return (file.type && file.type.startsWith('video/')) || /\.(mp4|m4v|webm|mov|ogv)$/i.test(file.name);
+}
+function loadVideoFile(file){
+  return new Promise((resolve,reject)=>{
+    const url = URL.createObjectURL(file);
+    const el = document.createElement('video');
+    el.muted = true;
+    el.playsInline = true;
+    el.preload = 'auto';
+    el.src = url;
+    let settled = false;
+    const fail = ()=>{ if(settled) return; settled=true; URL.revokeObjectURL(url); reject(new Error('video')); };
+    el.onerror = fail;
+    el.onloadedmetadata = ()=>{
+      if(settled) return;
+      const start = ()=>{
+        settled = true;
+        resolve({
+          el, url, name: file.name,
+          width: el.videoWidth, height: el.videoHeight,
+          duration: Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 0,
+        });
+      };
+      if(el.readyState >= 2) start();
+      else {
+        el.onloadeddata = start;
+        setTimeout(start, 1500);
+      }
+    };
+    setTimeout(fail, 8000);
+  });
+}
+function seekVideo(video, t){
+  return new Promise((resolve)=>{
+    if(Math.abs(video.currentTime - t) < 0.001 && video.readyState >= 2){ resolve(); return; }
+    let done = false;
+    const finish = ()=>{ if(done) return; done=true; video.removeEventListener('seeked', finish); clearTimeout(timer); resolve(); };
+    const timer = setTimeout(finish, 1500);
+    video.addEventListener('seeked', finish, {once:true});
+    try{ video.currentTime = t; }catch(e){ finish(); }
+  });
+}
 function slugify(s){
   let out='';
   for(const c of s.toLowerCase()){
@@ -906,10 +959,16 @@ function slugify(s){
 
 function openImageTool(){
   const p = currentProfile(); if(!p) return;
+  toolGen++;
+  if(toolPreviewTimer){ clearInterval(toolPreviewTimer); toolPreviewTimer=null; }
+  toolImages.forEach(i=>{ if(i.url) URL.revokeObjectURL(i.url); });
+  if(toolVideo){ try{ toolVideo.el.pause(); }catch(e){} if(toolVideo.url) URL.revokeObjectURL(toolVideo.url); }
   toolImages = [];
+  toolVideo = null;
   toolFrames = [];
+  toolBusy = false;
   toolDur = Math.min(10, Math.max(0.5, pending.durationMs || 3));
-  toolFit = 'cover';
+  toolFit = 'contain';
   toolBg = '#000000';
   toolCurrent = 0;
 
@@ -922,36 +981,42 @@ function openImageTool(){
       <div class="tool-grid">
         <div style="display:flex;flex-direction:column;gap:14px">
           <div class="field">
-            <label>Images source</label>
-            <button class="btn btn-primary" id="it-pick">${icon('upload')}Choisir une ou plusieurs images</button>
-            <input type="file" id="it-files" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
-            <span class="hint" id="it-file-info">Sélectionnez une image (ou plusieurs : une image par frame).</span>
+            <label>Image ou vidéo source</label>
+            <button class="btn btn-primary" id="it-pick">${icon('upload')}Choisir une image ou une vidéo</button>
+            <input type="file" id="it-files" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime,.mp4,.m4v,.webm,.mov" multiple hidden>
+            <span class="hint" id="it-file-info">PNG, JPG, WebP, GIF (image fixe) ou MP4/WebM (extraction des frames). Plusieurs images = une frame par image.</span>
           </div>
           <div class="field">
             <label for="it-fit">Cadrage 240 × 240</label>
             <select id="it-fit">
-              <option value="cover">Remplir (rogner les bords)</option>
-              <option value="contain">Adapter (ajouter des marges)</option>
+              <option value="contain" selected>Adapter (image entière, marges)</option>
+              <option value="cover">Remplir (recadre les bords)</option>
             </select>
           </div>
-          <div class="field" id="it-frames-field">
-            <label for="it-frames">Nombre de frames</label>
-            <input type="number" id="it-frames" min="1" max="60" value="1">
-            <span class="hint" id="it-frames-hint">Découpe l’image en bande horizontale de N frames.</span>
+          <div class="field" id="it-split-field" style="display:none">
+            <label style="display:flex;align-items:center;gap:8px;font-size:.86rem;color:var(--text)">
+              <input type="checkbox" id="it-split" style="width:auto">
+              Découper l’image en bande horizontale (plusieurs frames côte à côte)
+            </label>
           </div>
-          <div class="field" id="it-bg-field" style="display:none">
+          <div class="field" id="it-frames-field" style="display:none">
+            <label for="it-frames" id="it-frames-label">Nombre de frames</label>
+            <input type="number" id="it-frames" min="1" max="60" value="1">
+            <span class="hint" id="it-frames-hint"></span>
+          </div>
+          <div class="field" id="it-bg-field">
             <label for="it-bg">Couleur des marges</label>
             <input type="color" id="it-bg" value="#000000" style="width:70px;height:38px;background:none;border:none">
           </div>
           <div class="field">
             <div class="slider-head"><label for="it-dur">Durée d’affichage totale</label><span id="it-dur-val">${toolDur.toFixed(1)} s</span></div>
-            <input type="range" id="it-dur" min="0.5" max="10" step="0.1" value="${toolDur}">
+            <input type="range" id="it-dur" min="0.5" max="10" step="0.1" value="${Math.min(10,Math.max(0.5,toolDur))}">
             <span class="hint" id="it-fps"></span>
           </div>
         </div>
         <div class="preview-box">
           <canvas id="it-preview" width="240" height="240"></canvas>
-          <div class="tool-summary" id="it-summary">Choisissez une image pour voir l’aperçu</div>
+          <div class="tool-summary" id="it-summary">Choisissez une image ou une vidéo pour voir l’aperçu</div>
         </div>
       </div>
       <div class="note info">Le résultat est une planche PNG 240 × 240 par frame, compatible avec le carillon, envoyée dans le profil « ${esc(p.name)} ».</div>
@@ -963,41 +1028,108 @@ function openImageTool(){
   `, true);
 
   const filesInput = $('#it-files');
+  const framesInput = $('#it-frames');
+  const splitInput = $('#it-split');
   $('#it-pick').onclick = ()=>filesInput.click();
+
   filesInput.onchange = async ()=>{
     const files = [...filesInput.files];
     filesInput.value = '';
     if(!files.length) return;
-    const oldUrls = toolImages.map(i=>i.url);
+    const gen = ++toolGen;
+    if(toolPreviewTimer){ clearInterval(toolPreviewTimer); toolPreviewTimer=null; }
+    toolImages.forEach(i=>{ if(i.url) URL.revokeObjectURL(i.url); });
+    if(toolVideo){ try{ toolVideo.el.pause(); }catch(e){} if(toolVideo.url) URL.revokeObjectURL(toolVideo.url); }
     toolImages = [];
-    oldUrls.forEach(u=>URL.revokeObjectURL(u));
-    try{
-      for(const f of files){
-        toolImages.push(await loadImageFile(f));
+    toolVideo = null;
+    toolFrames = [];
+    toolBusy = false;
+    toolCurrent = 0;
+    $('#it-use').disabled = true;
+    $('#it-split-field').style.display = 'none';
+    $('#it-frames-field').style.display = 'none';
+    $('#it-summary').textContent = 'Chargement…';
+
+    if(files.length === 1 && isVideoFile(files[0])){
+      try{
+        toolVideo = await loadVideoFile(files[0]);
+      }catch(e){
+        if(gen===toolGen){ toast('Impossible de lire cette vidéo','error'); $('#it-summary').textContent='Vidéo illisible'; }
+        return;
       }
-    }catch(e){
-      toast('Impossible de lire une des images','error');
-    }
-    const framesInput = $('#it-frames');
-    if(toolImages.length === 1){
-      const im = toolImages[0];
-      let auto = 1;
-      if(im.height === 240 && im.width >= 240 && im.width % 240 === 0) auto = im.width/240;
+      if(gen!==toolGen) return;
+      const durTxt = toolVideo.duration > 0 ? ` · ${toolVideo.duration.toFixed(1)} s` : '';
+      $('#it-file-info').textContent = `${toolVideo.name} — ${toolVideo.width}×${toolVideo.height} px${durTxt}`;
+      $('#it-frames-field').style.display = '';
+      $('#it-frames-label').textContent = 'Nombre de frames à extraire';
+      $('#it-frames-hint').textContent = 'Extrait N images réparties uniformément sur toute la vidéo.';
       framesInput.max = 60;
       framesInput.disabled = false;
-      framesInput.value = Math.min(60, auto);
-      $('#it-frames-field').style.display = '';
-      $('#it-frames-hint').textContent = 'Découpe l’image en bande horizontale de N frames.';
+      if(!parseInt(framesInput.value,10) || framesInput.value==='1') framesInput.value = 12;
+      await extractVideoFrames(gen);
+      return;
+    }
+
+    if(files.some(isVideoFile)){
+      toast('Choisissez une seule vidéo ou plusieurs images','error');
+      $('#it-summary').textContent = 'Choisissez une image ou une vidéo';
+      return;
+    }
+
+    try{
+      for(const f of files){
+        const loaded = await loadImageFile(f);
+        if(gen!==toolGen){ URL.revokeObjectURL(loaded.url); return; }
+        toolImages.push(loaded);
+      }
+    }catch(e){
+      if(gen===toolGen){ toast('Impossible de lire une des images','error'); $('#it-summary').textContent='Image illisible'; }
+      return;
+    }
+    if(gen!==toolGen) return;
+
+    if(toolImages.length === 1){
+      const im = toolImages[0];
+      const compatible = im.height === 240 && im.width >= 240 && im.width % 240 === 0;
+      const autoFrames = compatible ? im.width/240 : 1;
       $('#it-file-info').textContent = `${im.name} — ${im.width}×${im.height} px`;
+      $('#it-split-field').style.display = '';
+      splitInput.checked = compatible;
+      framesInput.max = 60;
+      framesInput.disabled = !compatible;
+      framesInput.value = Math.min(60, autoFrames);
+      $('#it-frames-field').style.display = '';
+      updateImageFramesHint();
+      rebuildToolFrames();
+    } else if(toolImages.length > 1){
+      $('#it-file-info').textContent = `${toolImages.length} images sélectionnées (1 frame par image)`;
+      $('#it-frames-field').style.display = 'none';
+      rebuildToolFrames();
+    }
+  };
+
+  splitInput.onchange = ()=>{
+    const im = toolImages[0]; if(!im) return;
+    if(splitInput.checked){
+      framesInput.disabled = false;
+      let cur = parseInt(framesInput.value,10);
+      if(!Number.isFinite(cur) || cur < 2){
+        cur = (im.height === 240 && im.width >= 240 && im.width % 240 === 0)
+          ? im.width/240
+          : Math.max(2, Math.round(im.width / Math.max(1, im.height)));
+      }
+      framesInput.value = cur;
     } else {
       framesInput.disabled = true;
-      framesInput.value = toolImages.length;
-      $('#it-frames-field').style.display = 'none';
-      $('#it-file-info').textContent = `${toolImages.length} images sélectionnées (1 frame par image)`;
+      framesInput.value = 1;
     }
+    updateImageFramesHint();
     rebuildToolFrames();
   };
-  $('#it-frames').oninput = ()=>rebuildToolFrames();
+  framesInput.oninput = ()=>{
+    if(toolVideo) scheduleVideoExtract();
+    else rebuildToolFrames();
+  };
   $('#it-fit').onchange = (e)=>{
     toolFit = e.target.value;
     $('#it-bg-field').style.display = toolFit==='contain' ? '' : 'none';
@@ -1013,27 +1145,102 @@ function openImageTool(){
   $('#it-use').onclick = useToolResult;
 }
 
-function rebuildToolFrames(){
+function updateImageFramesHint(){
+  const hint = $('#it-frames-hint');
+  if(!hint) return;
+  const split = $('#it-split') && $('#it-split').checked;
+  const n = Math.max(1, parseInt($('#it-frames').value,10) || 1);
+  if(toolImages.length > 1){
+    hint.textContent = 'Une frame par image sélectionnée.';
+  } else if(split){
+    hint.textContent = `L’image est découpée en ${n} bande${n>1?'s':''} horizontale${n>1?'s':''}.`;
+  } else {
+    hint.textContent = 'Image fixe : une seule frame (cochez « Découper » si c’est une planche).';
+  }
+}
+
+let toolVideoDebounce = null;
+function scheduleVideoExtract(){
+  if(toolVideoDebounce) clearTimeout(toolVideoDebounce);
+  toolVideoDebounce = setTimeout(()=>{
+    toolVideoDebounce = null;
+    if(toolVideo) extractVideoFrames(toolGen);
+  }, 350);
+}
+
+async function extractVideoFrames(gen){
+  if(!toolVideo) return;
+  toolBusy = true;
   toolFrames = [];
-  if(!toolImages.length) return;
+  if(toolPreviewTimer){ clearInterval(toolPreviewTimer); toolPreviewTimer=null; }
+  const useBtn = $('#it-use'); if(useBtn) useBtn.disabled = true;
+  const summary = $('#it-summary'); if(summary) summary.textContent = 'Extraction des frames…';
+  const fpsEl = $('#it-fps'); if(fpsEl) fpsEl.textContent = '';
+  const framesInput = $('#it-frames');
+  let n = parseInt(framesInput.value,10);
+  if(!Number.isFinite(n) || n < 1) n = 1;
+  n = Math.min(60, n);
+  framesInput.value = n;
+
+  const v = toolVideo;
+  const frames = [];
+  for(let i=0;i<n;i++){
+    if(gen!==toolGen) return;
+    const t = v.duration > 0
+      ? Math.min(Math.max(0, v.duration - 0.02), ((i + 0.5) / n) * v.duration)
+      : 0;
+    await seekVideo(v.el, t);
+    if(gen!==toolGen) return;
+    const w = v.width || v.el.videoWidth || 240;
+    const h = v.height || v.el.videoHeight || 240;
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    try{ ctx.drawImage(v.el, 0, 0, w, h); }catch(e){}
+    frames.push({img:c, sx:0, sy:0, sw:w, sh:h});
+  }
+  if(gen!==toolGen) return;
+  toolFrames = frames;
+  toolCurrent = 0;
+  toolBusy = false;
+  if(useBtn) useBtn.disabled = !toolFrames.length;
+  updateToolSummary();
+  startToolPreview();
+}
+
+function rebuildToolFrames(){
+  if(toolVideo){ updateToolSummary(); return; }
+  toolFrames = [];
+  if(!toolImages.length){
+    toolBusy = false;
+    updateToolSummary();
+    return;
+  }
   if(toolImages.length > 1){
     for(const im of toolImages){
       toolFrames.push({img:im.img, sx:0, sy:0, sw:im.width, sh:im.height});
     }
   } else {
     const im = toolImages[0];
-    let n = parseInt($('#it-frames').value,10);
-    if(!Number.isFinite(n) || n < 1) n = 1;
-    n = Math.min(60, n);
-    $('#it-frames').value = n;
-    const sw = im.width / n;
-    for(let i=0;i<n;i++){
-      toolFrames.push({img:im.img, sx:i*sw, sy:0, sw, sh:im.height});
+    const split = $('#it-split') && $('#it-split').checked;
+    if(!split){
+      toolFrames.push({img:im.img, sx:0, sy:0, sw:im.width, sh:im.height});
+    } else {
+      const framesInput = $('#it-frames');
+      let n = parseInt(framesInput.value,10);
+      if(!Number.isFinite(n) || n < 1) n = 1;
+      n = Math.min(60, n);
+      framesInput.value = n;
+      const sw = im.width / n;
+      for(let i=0;i<n;i++){
+        toolFrames.push({img:im.img, sx:i*sw, sy:0, sw, sh:im.height});
+      }
     }
+    updateImageFramesHint();
   }
   toolCurrent = 0;
+  toolBusy = false;
   $('#it-use').disabled = !toolFrames.length;
-  $('#it-frames').max = toolImages.length > 1 ? toolImages.length : 60;
   updateToolSummary();
   startToolPreview();
 }
@@ -1074,12 +1281,14 @@ function drawToolCurrent(){
   drawFrameTo(ctx, toolFrames[toolCurrent % toolFrames.length], 0, 0, 240);
 }
 function updateToolSummary(){
+  if(toolBusy) return;
   const n = toolFrames.length;
-  if(!n){ $('#it-summary').textContent = 'Choisissez une image pour voir l’aperçu'; $('#it-fps').textContent=''; return; }
+  if(!n){ $('#it-summary').textContent = 'Choisissez une image ou une vidéo pour voir l’aperçu'; $('#it-fps').textContent=''; return; }
   $('#it-summary').textContent = `${n} frame${n>1?'s':''} · ${toolDur.toFixed(1)} s · ${(n/toolDur).toFixed(1)} images/s`;
   $('#it-fps').textContent = `${(n/toolDur).toFixed(1)} images/seconde`;
 }
 function startToolPreview(){
+  if(toolBusy) return;
   if(toolPreviewTimer) clearInterval(toolPreviewTimer);
   if(!toolFrames.length){
     const c=$('#it-preview');
@@ -1114,7 +1323,8 @@ async function useToolResult(){
     if(blob.size > 1048576){
       throw new Error('Image trop lourde ('+(blob.size/1024|0)+' Ko). Réduisez le nombre de frames.');
     }
-    const base = slugify((toolImages[0].name || 'image').replace(/\.[^.]+$/,''));
+    const srcName = toolVideo ? toolVideo.name : (toolImages[0] ? toolImages[0].name : 'image');
+    const base = slugify((srcName || 'image').replace(/\.[^.]+$/,''));
     const fname = base + '.png';
     const durationMs = Math.max(100, Math.round(toolDur*1000));
     const fd = new FormData();
