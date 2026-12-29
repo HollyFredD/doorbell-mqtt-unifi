@@ -55,8 +55,9 @@ Controls the animation shown on the doorbell screen.
 - `welcome.guiId` must be `WELCOME`.
 
 The web tool **Prepare an image** enforces all of this automatically: rescaling/cropping to
-240×240 per frame, frame extraction from video, preview, and automatic frame reduction
-(uniformly dropping extra frames) to stay under 1 MiB (max 60 frames).
+240×240 per frame (with drag/zoom centered crop), frame extraction from video or animated GIF,
+adaptive palette PNG compression, preview, and automatic frame reduction (uniformly dropping
+extra frames) to stay under 1 MiB (max 60 frames).
 
 # Ringtone
 

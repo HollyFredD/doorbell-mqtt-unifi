@@ -13,8 +13,8 @@ Pas de cloud, pas de polling, pas d’agent sur la sonnette.
 ## Ce que ça fait
 
 - **Profils** : créer, renommer, supprimer, importer/exporter (fichier `.carillon`) et stocker une image d’accueil + une sonnerie + les réglages.
-- **Outil image** : choisir une image, plusieurs images ou une vidéo MP4/WebM → l’outil redimensionne automatiquement en **240×240 par frame**, choisit les frames, prévisualise l’animation et réduit le nombre de frames pour respecter les limites UniFi (planche PNG horizontale, **≤ 1 Mo**, ≤ 60 frames).
-- **Sonnerie** : charger un OGG/WAV, écouter dans le navigateur, régler un **volume global** partagé par tous les profils.
+- **Outil image** : choisir une image, plusieurs images, un GIF animé ou une vidéo MP4/WebM → redimensionnement automatique en **240×240 par frame**, aperçu avec déplacement/zoom, compression PNG par palette adaptative et réduction automatique des frames pour respecter les limites UniFi (planche PNG horizontale, **≤ 1 Mo**, ≤ 60 frames).
+- **Sonnerie** : charger un OGG/WAV ou utiliser **Préparer un son** (MP3/WAV/OGG/M4A/FLAC → WAV mono 16 bits, fréquence/troncature auto sous 1 Mo, normalisation du pic), écouter dans le navigateur, régler un **volume global** partagé par tous les profils.
 - **Lire depuis le carillon** : récupérer l’image/sonnerie live actuelle du carillon dans un nouveau profil.
 - **Statut de synchronisation** : indique si le profil correspond à ce qui est actuellement sur le carillon.
 - **5 langues** : français, anglais, allemand, néerlandais, japonais (sélecteur de drapeaux en haut à droite).

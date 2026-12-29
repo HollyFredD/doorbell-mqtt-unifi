@@ -56,9 +56,10 @@ Contrôle l’animation affichée sur l’écran du carillon.
 - `welcome.guiId` doit valoir `WELCOME`.
 
 L’outil web **Préparer une image** applique tout cela automatiquement : redimensionnement /
-recadrage en 240×240 par frame, extraction de frames depuis une vidéo, aperçu, et réduction
-automatique du nombre de frames (suppression uniforme des frames en trop) pour rester sous
-1 Mio (max 60 frames).
+recadrage en 240×240 par frame (recadrage déplaçable/zoomable), extraction de frames depuis une
+vidéo ou un GIF animé, compression PNG par palette adaptative, aperçu, et réduction automatique
+du nombre de frames (suppression uniforme des frames en trop) pour rester sous 1 Mio (max 60
+frames).
 
 # Sonnerie
 
