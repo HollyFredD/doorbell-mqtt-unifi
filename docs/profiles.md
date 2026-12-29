@@ -88,7 +88,11 @@ Controls the sound played when the doorbell button is pressed.
 - **Sync status badge**: compares the selected profile with the doorbell's live state
   (**Synced** / **Not synced**). Status/Toggle check is IPC-only; in legacy mode the status is
   unavailable.
-- **Save** stores the profile locally; **Sync with doorbell** saves and applies it.
+- **Profile selector**: choosing a profile applies it to the doorbell immediately (same as the
+  Home Assistant select entity); the browser remembers the selection, but on reload the
+  doorbell's last applied profile is shown first.
+- **Save** stores the current profile locally; **Sync with doorbell** saves and applies edits
+  to the doorbell.
 
 Limitations of reading from the doorbell: IPC apply method only; the live configuration is
 read as-is (a disabled slot comes back disabled with no file); old unreferenced asset files

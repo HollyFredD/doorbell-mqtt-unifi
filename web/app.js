@@ -752,6 +752,7 @@ async function onSync(){
     toast(humanErr(e),'error');
     btn.innerHTML = old;
     render();
+    refreshSync();
   }
 }
 
@@ -2831,9 +2832,12 @@ $('#btn-del').onclick = deleteProfileDialog;
 $('#btn-settings').onclick = openSettings;
 $('#btn-save').onclick = onSave;
 $('#btn-sync').onclick = onSync;
-$('#profile-select').onchange = (e)=>{
+$('#profile-select').onchange = async (e)=>{
   const name = e.target.value;
-  if(name) selectProfile(name);
+  if(!name) return;
+  selectProfile(name, {skipSync:true});
+  if(!currentProfile()) return;
+  await onSync();
 };
 
 async function boot(){
@@ -2847,9 +2851,12 @@ async function boot(){
     let stored = null;
     try{ stored = localStorage.getItem('doorbell.profile'); }catch(e){}
     const last = state.status && state.status.profileName;
-    if(stored && names.includes(stored)) selectedName = stored;
-    else if(last && names.includes(last)) selectedName = last;
+    // The doorbell's last applied profile is the source of truth; only fall back
+    // to the browser's remembered selection when it is unknown locally.
+    if(last && names.includes(last)) selectedName = last;
+    else if(stored && names.includes(stored)) selectedName = stored;
     else selectedName = names[0] || null;
+    try{ localStorage.setItem('doorbell.profile', selectedName || ''); }catch(e){}
     const p = currentProfile();
     if(p) initPending(p);
     render();

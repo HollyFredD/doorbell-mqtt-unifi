@@ -125,14 +125,15 @@ la sur un réseau de confiance, ne l’exposez pas publiquement).
 
 L’interface propose :
 
-- **Barre de profil** : sélection, création `+`, **Lire le carillon** (nouveau profil depuis
-  l’état live IPC), renommage, suppression, import/export de paquets `.carillon`, badge de
-  statut de synchro.
+- **Barre de profil** : sélection (applique immédiatement le profil choisi au carillon),
+  création `+`, **Lire le carillon** (nouveau profil depuis l’état live IPC), renommage,
+  suppression, import/export de paquets `.carillon`, badge de statut de synchro.
 - **Carte Image** : aperçu animé, envoi d’une planche PNG (240×N px), outil **Préparer une
   image** (image/vidéo → frames 240×240, réduction auto du nombre de frames et de la taille
   sous 1 Mio, max 60 frames), slider de durée d’affichage.
 - **Carte Sonnerie** : écoute navigateur, envoi OGG/WAV, slider de volume global.
-- **Enregistrer** (local) et **Synchroniser avec le carillon** (enregistre + applique).
+- **Enregistrer** (local) et **Synchroniser avec le carillon** (enregistre les modifications
+  + applique).
 - **⚙ Réglages** : réglages MQTT essentiels, adresse/SSH du carillon, code de récupération
   (enregistré dans `/config/secrets.env`), méthode d’application, et la **clé API Giphy**
   optionnelle utilisée par la banque GIF de *Préparer une image* (`GIPHY_API_KEY` ou stockée

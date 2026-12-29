@@ -123,13 +123,14 @@ trusted network, do not expose it publicly).
 
 The interface provides:
 
-- **Profile bar**: select, create `+`, **Read doorbell** (new profile from live IPC state),
-  rename, delete, import/export `.carillon` packages, sync status badge.
+- **Profile bar**: select (applies the chosen profile to the doorbell immediately), create
+  `+`, **Read doorbell** (new profile from live IPC state), rename, delete, import/export
+  `.carillon` packages, sync status badge.
 - **Image card**: animated preview, upload PNG sprite (240×N px), **Prepare an image** tool
   (image/video → 240×240 frames, auto frame count/size reduction under 1 MiB, max 60 frames),
   display duration slider.
 - **Ringtone card**: browser preview, upload OGG/WAV, global volume slider.
-- **Save** (local) and **Sync with doorbell** (save + apply).
+- **Save** (local) and **Sync with doorbell** (save edits + apply).
 - **⚙ Settings**: essential MQTT settings, doorbell address/SSH, recovery code (stored in
   `/config/secrets.env`), apply method, and the optional **Giphy API key** used by the GIF
   library in *Prepare an image* (`GIPHY_API_KEY` env or stored in `secrets.env`), and the

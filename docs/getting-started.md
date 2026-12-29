@@ -70,10 +70,11 @@ docker restart doorbell-mqtt-unifi
 ## Step 3: Use the web interface
 
 1. Open `http://<docker-host>:8080`.
-2. Pick or create a profile (top bar, `+` button).
+2. Pick or create a profile (top bar, `+` button). Selecting an existing profile applies it
+   to the doorbell immediately.
 3. Choose the image (or **Prepare an image** from an image / video) and the ringtone,
    adjust display time and volume.
-4. Click **Sync with doorbell**.
+4. Click **Sync with doorbell** to save and apply your changes.
 
 The badge shows whether the profile is **Synced** with the doorbell.
 

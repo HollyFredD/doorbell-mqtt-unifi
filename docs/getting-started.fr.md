@@ -70,10 +70,12 @@ docker restart doorbell-mqtt-unifi
 ## Étape 3 : utiliser l’interface web
 
 1. Ouvrez `http://<hôte-docker>:8080`.
-2. Choisissez ou créez un profil (barre du haut, bouton `+`).
+2. Choisissez ou créez un profil (barre du haut, bouton `+`). Sélectionner un profil
+   existant l’applique immédiatement au carillon.
 3. Choisissez l’image (ou **Préparer une image** depuis une image / vidéo) et la sonnerie,
    ajustez la durée d’affichage et le volume.
-4. Cliquez sur **Synchroniser avec le carillon**.
+4. Cliquez sur **Synchroniser avec le carillon** pour enregistrer et appliquer vos
+   modifications.
 
 Le badge indique si le profil est **Synchronisé** avec le carillon.
 
