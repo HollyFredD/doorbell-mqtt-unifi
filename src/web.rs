@@ -342,19 +342,76 @@ fn validate_config_value(v: &Value) -> Option<String> {
     None
 }
 
-async fn update_config(State(st): State<WebState>, Json(body): Json<Value>) -> Response {
+/// Writes `ENV_NAME=value` into `secrets.env` next to config.json (0600),
+/// preserving other entries. The entrypoint exports this variable on start.
+fn write_secret(config_path: &Path, env_name: &str, value: &str) -> Result<(), String> {
+    let mut chars = env_name.chars();
+    let valid = matches!(chars.next(), Some(c) if c.is_ascii_alphabetic() || c == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_');
+    if !valid {
+        return Err(format!("nom de variable de secret invalide « {env_name} »"));
+    }
+
+    let dir = config_path.parent().unwrap_or_else(|| Path::new("."));
+    let secrets_path = dir.join("secrets.env");
+    let existing = std::fs::read_to_string(&secrets_path).unwrap_or_default();
+    let prefix = format!("{env_name}=");
+    let mut lines: Vec<String> = existing
+        .lines()
+        .filter(|l| !l.starts_with(&prefix))
+        .map(String::from)
+        .collect();
+    lines.push(format!("{env_name}={value}"));
+    let content = format!("{}\n", lines.join("\n"));
+
+    std::fs::write(&secrets_path, content)
+        .map_err(|e| format!("écriture de secrets.env impossible : {e}"))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&secrets_path, std::fs::Permissions::from_mode(0o600));
+    }
+    Ok(())
+}
+
+async fn update_config(State(st): State<WebState>, Json(mut body): Json<Value>) -> Response {
+    let recovery_code = body
+        .get("_recovery_code")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(String::from);
+    if let Some(obj) = body.as_object_mut() {
+        obj.remove("_recovery_code");
+    }
+
     if let Some(msg) = validate_config_value(&body) {
         return json_err(StatusCode::BAD_REQUEST, msg);
     }
 
     let text = serde_json::to_string_pretty(&body).unwrap_or_default();
-    match std::fs::write(&st.config_path, text) {
-        Ok(()) => json_ok(json!({ "ok": true })),
-        Err(e) => json_err(
+    if let Err(e) = std::fs::write(&st.config_path, text) {
+        return json_err(
             StatusCode::INTERNAL_SERVER_ERROR,
             format!("Écriture impossible : {e}"),
-        ),
+        );
     }
+
+    if let Some(code) = recovery_code {
+        let env_name = body
+            .pointer("/ssh/password_env")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("UNIFI_PROTECT_RECOVERY_CODE");
+        if let Err(e) = write_secret(&st.config_path, env_name, &code) {
+            return json_err(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Configuration enregistrée mais {e}"),
+            );
+        }
+    }
+
+    json_ok(json!({ "ok": true }))
 }
 
 // ---- Profiles ----

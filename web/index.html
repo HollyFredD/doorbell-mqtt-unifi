@@ -4,16 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070b12">
-<title>Sonnette — Configuration</title>
+<title>Mon Carillon</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23070b12'/%3E%3Cpath d='M6.5 9a5.5 5.5 0 0 1 11 0c0 6.4 2.7 8.2 2.7 8.2H3.8S6.5 15.4 6.5 9Z' fill='%2334e0c4'/%3E%3Ccircle cx='12' cy='19.5' r='1.8' fill='%2334e0c4'/%3E%3C/svg%3E">
 <style>
   :root{
     --bg:#070b12;
-    --bg-soft:#0b1119;
     --card:#101826;
     --card-2:#0d1520;
     --line:rgba(255,255,255,.07);
-    --line-strong:rgba(148,163,184,.16);
+    --line-strong:rgba(148,163,184,.18);
     --text:#e7edf5;
     --text-dim:#93a1b5;
     --text-faint:#5f6f88;
@@ -30,385 +29,247 @@
     --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Helvetica,Arial,sans-serif;
   }
   *{box-sizing:border-box;margin:0;padding:0}
-  html,body{height:100%}
   body{
-    font-family:var(--font);
-    background:var(--bg);
-    color:var(--text);
-    -webkit-font-smoothing:antialiased;
-    line-height:1.5;
+    font-family:var(--font);background:var(--bg);color:var(--text);
+    -webkit-font-smoothing:antialiased;line-height:1.5;min-height:100vh;
   }
   body::before{
     content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;
     background:
       radial-gradient(640px 320px at 8% -4%, rgba(56,189,248,.13), transparent 62%),
-      radial-gradient(720px 360px at 96% -2%, rgba(52,224,196,.11), transparent 62%),
-      radial-gradient(520px 520px at 50% 120%, rgba(56,189,248,.05), transparent 70%);
+      radial-gradient(720px 360px at 96% -2%, rgba(52,224,196,.11), transparent 62%);
   }
   button{font-family:inherit;cursor:pointer;color:inherit}
   input,select{font-family:inherit;color:inherit}
-  ::-webkit-scrollbar{width:10px;height:10px}
-  ::-webkit-scrollbar-thumb{background:#243044;border-radius:8px;border:2px solid var(--bg)}
-  ::-webkit-scrollbar-track{background:transparent}
+  .wrap{max-width:980px;margin:0 auto;padding:22px clamp(16px,4vw,36px) 110px}
 
-  .app{display:flex;min-height:100vh}
-
-  /* ---- Sidebar ---- */
-  .sidebar{
-    width:248px;flex:none;padding:22px 16px;position:sticky;top:0;height:100vh;
-    display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--line);
-    background:rgba(9,14,23,.6);backdrop-filter:blur(14px);
-    z-index:30;
-  }
-  .brand{display:flex;align-items:center;gap:12px;padding:6px 10px 20px}
+  /* Header */
+  header{display:flex;align-items:center;gap:12px;margin-bottom:18px}
   .brand-mark{
     width:42px;height:42px;border-radius:13px;flex:none;display:grid;place-items:center;
     background:var(--grad);color:#04202a;box-shadow:0 8px 24px rgba(52,224,196,.35);
   }
-  .brand h1{font-size:1.02rem;font-weight:700;letter-spacing:-.01em;line-height:1.2}
-  .brand p{font-size:.72rem;color:var(--text-faint);font-weight:500}
-  .nav{display:flex;flex-direction:column;gap:4px;flex:1}
-  .nav-item{
-    display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;
-    border:none;background:transparent;color:var(--text-dim);font-size:.92rem;font-weight:600;
-    text-align:left;transition:.15s;position:relative;
-  }
-  .nav-item:hover{background:rgba(255,255,255,.04);color:var(--text)}
-  .nav-item.active{background:rgba(52,224,196,.1);color:var(--accent)}
-  .nav-item.active::before{
-    content:'';position:absolute;left:-16px;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--grad);
-  }
-  .nav-item svg{width:20px;height:20px;flex:none}
-  .sidebar-foot{padding:12px 10px 4px;font-size:.74rem;color:var(--text-faint);border-top:1px solid var(--line)}
-  .sidebar-foot .ver{font-weight:600;color:var(--text-dim)}
+  .brand h1{font-size:1.15rem;font-weight:750;letter-spacing:-.01em;line-height:1.2}
+  .brand p{font-size:.74rem;color:var(--text-faint);font-weight:500}
 
-  /* ---- Main ---- */
-  .main{flex:1;min-width:0;padding:26px clamp(18px,4vw,54px) 90px;max-width:1180px;margin:0 auto}
-  .topbar{
-    display:flex;align-items:center;gap:14px;margin-bottom:26px;
-    flex-wrap:wrap;justify-content:space-between;
-  }
-  .topbar .title h2{font-size:1.55rem;font-weight:750;letter-spacing:-.02em}
-  .topbar .title p{color:var(--text-dim);font-size:.88rem;margin-top:2px}
-  .chip{
-    display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;
-    background:rgba(56,189,248,.09);border:1px solid rgba(56,189,248,.25);
-    color:var(--accent-2);font-size:.78rem;font-weight:700;
-  }
-  .chip .dot{width:7px;height:7px;border-radius:50%;background:var(--accent-2);box-shadow:0 0 8px var(--accent-2)}
-
-  .view{display:none;animation:fade .28s ease}
-  .view.active{display:block}
-  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-
-  /* ---- Cards ---- */
-  .card{
+  /* Profile bar */
+  .profile-bar{
     background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.015));
-    border:1px solid var(--line);border-radius:var(--r-lg);padding:20px;margin-bottom:18px;
+    border:1px solid var(--line);border-radius:var(--r-lg);padding:16px;
+    display:flex;flex-direction:column;gap:12px;margin-bottom:18px;
   }
-  .card-head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
-  .card-head .ic{
-    width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;
-    background:rgba(52,224,196,.1);color:var(--accent);
+  .profile-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .profile-row select{
+    flex:1;min-width:160px;background:#0a1220;border:1px solid var(--line-strong);
+    border-radius:12px;padding:.65rem .8rem;font-size:1rem;font-weight:650;color:var(--text);
   }
-  .card-head .ic svg{width:18px;height:18px}
-  .card-head h3{font-size:1.02rem;font-weight:700}
-  .card-head .sub{font-size:.78rem;color:var(--text-faint);font-weight:500}
-
-  .grid{display:grid;gap:18px}
-  .grid-2{grid-template-columns:repeat(2,1fr)}
-  .grid-3{grid-template-columns:repeat(3,1fr)}
-  @media(max-width:1080px){.grid-3{grid-template-columns:repeat(2,1fr)}.grid-2{grid-template-columns:1fr}}
-  @media(max-width:640px){.grid-3{grid-template-columns:1fr}}
-
-  /* ---- Buttons ---- */
-  .btn{
-    display:inline-flex;align-items:center;justify-content:center;gap:.5rem;
-    border:1px solid var(--line-strong);background:var(--card-2);color:var(--text);
-    border-radius:12px;padding:.6rem 1rem;font-size:.88rem;font-weight:650;
-    transition:.16s;white-space:nowrap;
-  }
-  .btn:hover{border-color:rgba(148,163,184,.38);background:#172132;transform:translateY(-1px)}
-  .btn:active{transform:translateY(0)}
-  .btn:disabled{opacity:.5;pointer-events:none}
-  .btn svg{width:16px;height:16px}
-  .btn-primary{background:var(--grad);color:#03201f;border:none;box-shadow:0 8px 26px rgba(52,224,196,.28)}
-  .btn-primary:hover{background:var(--grad);filter:brightness(1.08)}
-  .btn-danger{color:var(--danger);border-color:rgba(248,113,113,.28);background:rgba(248,113,113,.06)}
-  .btn-danger:hover{border-color:rgba(248,113,113,.5);background:rgba(248,113,113,.12)}
-  .btn-ghost{background:transparent}
-  .btn-sm{padding:.42rem .7rem;font-size:.8rem;border-radius:10px}
-  .btn-block{width:100%}
-  .btn .spin{width:14px;height:14px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:rot .7s linear infinite}
-  @keyframes rot{to{transform:rotate(360deg)}}
-
-  /* ---- Badges ---- */
+  .profile-row select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(52,224,196,.14)}
+  .status-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .badge{
-    display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;
-    font-size:.72rem;font-weight:700;
+    display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;
+    font-size:.78rem;font-weight:700;
   }
   .badge.ok{background:rgba(52,211,153,.12);color:var(--ok)}
   .badge.warn{background:rgba(251,191,36,.12);color:var(--warn)}
   .badge.dim{background:rgba(148,163,184,.12);color:var(--text-dim)}
+  .badge .dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+  .status-note{font-size:.78rem;color:var(--text-faint)}
 
-  /* ---- Home status ---- */
-  .stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
-  @media(max-width:900px){.stat-grid{grid-template-columns:repeat(2,1fr)}}
-  @media(max-width:520px){.stat-grid{grid-template-columns:1fr 1fr}}
-  .stat{
+  /* Buttons */
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:.5rem;
+    border:1px solid var(--line-strong);background:var(--card-2);color:var(--text);
+    border-radius:12px;padding:.62rem 1rem;font-size:.9rem;font-weight:650;
+    transition:.15s;white-space:nowrap;
+  }
+  .btn:hover{border-color:rgba(148,163,184,.4);background:#172132}
+  .btn:disabled{opacity:.45;pointer-events:none}
+  .btn svg{width:17px;height:17px;flex:none}
+  .btn-primary{background:var(--grad);color:#03201f;border:none;box-shadow:0 8px 26px rgba(52,224,196,.25)}
+  .btn-primary:hover{background:var(--grad);filter:brightness(1.08)}
+  .btn-danger{color:var(--danger);border-color:rgba(248,113,113,.28);background:rgba(248,113,113,.06)}
+  .btn-icon{padding:.62rem;width:44px}
+  .btn-sm{padding:.42rem .7rem;font-size:.82rem;border-radius:10px}
+  .btn-link{background:none;border:none;color:var(--text-faint);font-size:.82rem;font-weight:600;padding:.3rem;text-decoration:underline}
+  .btn-link:hover{color:var(--danger)}
+  .btn .spin{width:15px;height:15px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:rot .7s linear infinite}
+  @keyframes rot{to{transform:rotate(360deg)}}
+
+  /* Cards */
+  .cards{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:820px){.cards{grid-template-columns:1fr}}
+  .card{
     background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.015));
-    border:1px solid var(--line);border-radius:var(--r-md);padding:14px 16px;
+    border:1px solid var(--line);border-radius:var(--r-lg);padding:20px;
+    display:flex;flex-direction:column;gap:16px;
   }
-  .stat .k{font-size:.72rem;color:var(--text-faint);font-weight:650;text-transform:uppercase;letter-spacing:.06em}
-  .stat .v{font-size:1.05rem;font-weight:700;margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .stat .v.mono{font-variant-numeric:tabular-nums}
-
-  .quick-actions{display:flex;flex-wrap:wrap;gap:10px}
-
-  /* ---- Profile cards ---- */
-  .pcard{overflow:hidden;display:flex;flex-direction:column;transition:.18s}
-  .pcard:hover{transform:translateY(-3px);border-color:var(--line-strong);box-shadow:var(--shadow)}
-  .pthumb{
-    height:150px;background:linear-gradient(135deg,rgba(56,189,248,.08),rgba(52,224,196,.05));
-    display:grid;place-items:center;position:relative;border-bottom:1px solid var(--line);
-    overflow:hidden;
+  .card-head{display:flex;align-items:center;gap:10px}
+  .card-head .ic{
+    width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none;
+    background:rgba(52,224,196,.1);color:var(--accent);
   }
-  .pthumb img{width:100%;height:100%;object-fit:cover}
-  .pthumb .placeholder{text-align:center;color:var(--text-faint)}
-  .pthumb .placeholder svg{width:34px;height:34px;margin:0 auto 6px;opacity:.6}
-  .pcard .pbody{padding:14px 16px 16px;display:flex;flex-direction:column;gap:9px;flex:1}
-  .pcard .pname{font-weight:750;font-size:.98rem;letter-spacing:-.01em}
-  .pcard .pmeta{font-size:.78rem;color:var(--text-dim)}
-  .pcard .pbadges{display:flex;gap:6px;flex-wrap:wrap}
-  .pcard .pactions{display:flex;gap:8px;margin-top:auto;padding-top:10px}
-  .pcard .pactions .btn{flex:1}
+  .card-head .ic svg{width:19px;height:19px}
+  .card-head h2{font-size:1.02rem;font-weight:750}
+  .card-head p{font-size:.78rem;color:var(--text-faint)}
 
-  /* ---- Fields ---- */
-  .form-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
-  @media(max-width:640px){.form-grid{grid-template-columns:1fr}}
+  .media-box{
+    border:1px dashed var(--line-strong);border-radius:var(--r-md);min-height:220px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+    padding:16px;background:rgba(255,255,255,.015);text-align:center;
+  }
+  .media-box .placeholder{color:var(--text-faint);display:flex;flex-direction:column;align-items:center;gap:8px;font-size:.86rem}
+  .media-box .placeholder svg{width:32px;height:32px;opacity:.6}
+  .media-meta{font-size:.8rem;color:var(--text-dim);word-break:break-all}
+  .media-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center}
+
+  /* Sprite preview */
+  .sprite-view{
+    width:var(--sz);height:var(--sz);overflow:hidden;border-radius:14px;background:#000;
+    box-shadow:0 8px 22px rgba(0,0,0,.35);
+  }
+  .sprite-strip{
+    width:calc(var(--sz) * var(--n));height:var(--sz);
+    background-repeat:no-repeat;background-size:100% 100%;
+    animation:sprite-slide var(--dur) steps(var(--n)) infinite;
+  }
+  @keyframes sprite-slide{to{transform:translateX(calc(-1 * var(--sz) * var(--n)))}}
+
+  /* Fields */
   .field{display:flex;flex-direction:column;gap:6px}
-  .field > label{font-size:.8rem;font-weight:650;color:var(--text-dim)}
+  .field label{font-size:.8rem;font-weight:650;color:var(--text-dim)}
   .field input[type=text],.field input[type=password],.field input[type=number],.field select{
     width:100%;background:#0a1220;border:1px solid var(--line-strong);border-radius:10px;
-    padding:.6rem .75rem;color:var(--text);font-size:.92rem;transition:.15s;
+    padding:.6rem .75rem;color:var(--text);font-size:.92rem;
   }
   .field input:focus,.field select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(52,224,196,.14)}
   .field .hint{font-size:.74rem;color:var(--text-faint)}
-  .row-toggle{
-    display:flex;align-items:center;justify-content:space-between;gap:12px;
-    border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.02);
-  }
-  .row-toggle .lbl{font-size:.88rem;font-weight:600}
-  .row-toggle .hint{font-size:.74rem;color:var(--text-faint)}
-  .switch{
-    position:relative;width:46px;height:27px;border-radius:999px;flex:none;border:none;
-    background:rgba(148,163,184,.2);transition:.2s;
-  }
-  .switch::after{
-    content:'';position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;
-    background:#cbd5e1;transition:.2s;
-  }
-  .switch.on{background:var(--grad)}
-  .switch.on::after{background:#fff;left:22px;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+  .slider-head{display:flex;justify-content:space-between;font-size:.85rem;font-weight:650}
+  .slider-head span:last-child{color:var(--accent)}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:999px;background:rgba(148,163,184,.2);outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--accent);border:3px solid #0a1220;box-shadow:0 0 0 2px rgba(52,224,196,.4);cursor:pointer}
+  input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--accent);border:3px solid #0a1220;cursor:pointer}
 
-  .progress-lbl{display:flex;justify-content:space-between;font-size:.8rem;font-weight:650}
-  input[type=range]{-webkit-appearance:none;width:100%;height:6px;border-radius:999px;background:rgba(148,163,184,.2);outline:none}
-  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--accent);border:3px solid #0a1220;box-shadow:0 0 0 2px rgba(52,224,196,.4);cursor:pointer}
+  /* Action bar */
+  .actions{
+    position:fixed;left:0;right:0;bottom:0;z-index:40;
+    background:rgba(7,11,18,.9);backdrop-filter:blur(14px);border-top:1px solid var(--line);
+    padding:12px clamp(16px,4vw,36px) calc(12px + env(safe-area-inset-bottom));
+  }
+  .actions-inner{max-width:980px;margin:0 auto;display:flex;gap:10px;justify-content:flex-end}
+  .actions .btn{flex:1;max-width:280px}
+  @media(max-width:520px){.actions .btn{font-size:.86rem;padding:.62rem .6rem}}
 
-  /* ---- Modal ---- */
+  /* Modal */
   .backdrop{
-    position:fixed;inset:0;background:rgba(3,6,11,.7);backdrop-filter:blur(8px);
-    display:none;align-items:flex-end;justify-content:center;z-index:100;
+    position:fixed;inset:0;background:rgba(3,6,11,.72);backdrop-filter:blur(8px);
+    display:none;align-items:center;justify-content:center;z-index:100;padding:16px;
   }
   .backdrop.open{display:flex}
   .modal{
     background:linear-gradient(180deg,#101826,#0b1119);border:1px solid var(--line-strong);
-    border-radius:var(--r-lg);width:min(760px,100%);max-height:92vh;overflow-y:auto;
-    box-shadow:var(--shadow);animation:rise .26s ease;
+    border-radius:var(--r-lg);width:min(720px,100%);max-height:92vh;overflow-y:auto;
+    box-shadow:var(--shadow);
   }
-  @media(min-width:641px){.backdrop{align-items:center}.modal{margin:24px}}
-  @keyframes rise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
-  .modal-head{position:sticky;top:0;display:flex;align-items:center;gap:12px;padding:18px 22px;
-    background:rgba(13,21,32,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);z-index:5}
-  .modal-head h3{font-size:1.12rem;font-weight:750;flex:1}
+  .modal.wide{width:min(900px,100%)}
+  .modal-head{position:sticky;top:0;display:flex;align-items:center;gap:12px;padding:16px 20px;
+    background:rgba(13,21,32,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);z-index:5}
+  .modal-head h3{font-size:1.08rem;font-weight:750;flex:1}
   .modal-x{width:34px;height:34px;border-radius:10px;border:none;background:rgba(255,255,255,.05);color:var(--text-dim);display:grid;place-items:center}
   .modal-x:hover{background:rgba(255,255,255,.1);color:var(--text)}
-  .modal-body{padding:22px;display:flex;flex-direction:column;gap:20px}
-  .modal-foot{position:sticky;bottom:0;display:flex;gap:10px;justify-content:flex-end;padding:16px 22px;
-    background:rgba(13,21,32,.94);backdrop-filter:blur(10px);border-top:1px solid var(--line);flex-wrap:wrap}
+  .modal-body{padding:20px;display:flex;flex-direction:column;gap:16px}
+  .modal-foot{position:sticky;bottom:0;display:flex;gap:10px;justify-content:flex-end;padding:14px 20px;
+    background:rgba(13,21,32,.96);backdrop-filter:blur(10px);border-top:1px solid var(--line);flex-wrap:wrap}
+  .form-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+  @media(max-width:640px){.form-grid{grid-template-columns:1fr}}
+  .form-grid .full{grid-column:1/-1}
+  .sec-title{font-size:.82rem;font-weight:750;color:var(--accent);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
+  .note{font-size:.8rem;color:var(--text-dim);background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.25);border-radius:12px;padding:11px 13px}
+  .note.info{background:rgba(56,189,248,.08);border-color:rgba(56,189,248,.25)}
 
-  .asset-box{
-    border:1px dashed var(--line-strong);border-radius:var(--r-md);padding:18px;text-align:center;
-    display:flex;flex-direction:column;align-items:center;gap:10px;transition:.15s;background:rgba(255,255,255,.015);
-  }
-  .asset-box:hover{border-color:var(--accent);background:rgba(52,224,196,.03)}
-  .asset-box svg{width:26px;height:26px;color:var(--text-faint)}
-  .asset-box .file-name{font-size:.84rem;font-weight:650;color:var(--text-dim);word-break:break-all}
-  .upload-row{display:flex;gap:12px;align-items:center}
+  /* Image tool */
+  .tool-grid{display:grid;grid-template-columns:1fr 280px;gap:20px;align-items:start}
+  @media(max-width:760px){.tool-grid{grid-template-columns:1fr}}
+  .preview-box{display:flex;flex-direction:column;align-items:center;gap:10px;
+    background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:var(--r-md);padding:16px}
+  #it-preview{width:240px;height:240px;border-radius:12px;background:#000;image-rendering:auto}
+  .tool-summary{font-size:.8rem;color:var(--text-dim);text-align:center}
 
-  /* ---- Toasts ---- */
-  .toasts{position:fixed;bottom:86px;left:50%;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:min(480px,92vw)}
-  @media(min-width:641px){.toasts{bottom:26px}}
+  /* Toast */
+  .toasts{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:min(480px,92vw)}
   .toast{
     display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:14px;font-size:.88rem;font-weight:600;
     background:#131c2c;border:1px solid var(--line-strong);box-shadow:var(--shadow);pointer-events:auto;
-    animation:toastin .24s ease;max-width:100%;
+    animation:toastin .22s ease;max-width:100%;
   }
   .toast svg{width:18px;height:18px;flex:none}
   .toast.success svg{color:var(--ok)}
   .toast.error svg{color:var(--danger)}
   .toast.info svg{color:var(--accent-2)}
-  .toast.out{opacity:0;transform:translateY(6px);transition:.3s}
-  @keyframes toastin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-
-  /* ---- Misc ---- */
-  .section-title{font-size:.95rem;font-weight:750;color:var(--text-dim);margin:4px 0 12px;display:flex;align-items:center;gap:8px}
-  .banner{
-    display:flex;gap:12px;align-items:flex-start;border-radius:var(--r-md);padding:14px 16px;margin-bottom:18px;
-    background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.28);color:#fcd34d;font-size:.87rem;
-  }
-  .banner svg{width:20px;height:20px;flex:none;margin-top:1px}
-  .empty{text-align:center;padding:40px 20px;color:var(--text-faint)}
-  .empty svg{width:44px;height:44px;opacity:.4;margin:0 auto 12px}
-  .file-chip{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.02)}
-  .file-chip .nm{flex:1;font-size:.87rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .row-list{display:flex;flex-direction:column;gap:8px}
-  details.sec{border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;margin-bottom:4px;background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,.01))}
-  details.sec summary{
-    cursor:pointer;list-style:none;display:flex;align-items:center;gap:12px;padding:15px 18px;font-weight:700;font-size:.98rem;
-  }
-  details.sec summary::-webkit-details-marker{display:none}
-  details.sec summary .chev{margin-left:auto;transition:.2s;color:var(--text-faint)}
-  details.sec[open] summary .chev{transform:rotate(180deg)}
-  details.sec .inner{padding:6px 18px 18px}
-
-  /* ---- Mobile bottom nav ---- */
-  .mobile-nav{
-    display:none;position:fixed;bottom:0;left:0;right:0;z-index:60;
-    background:rgba(9,14,23,.92);backdrop-filter:blur(16px);border-top:1px solid var(--line);
-    padding:8px 6px calc(8px + env(safe-area-inset-bottom));
-  }
-  .mobile-nav .mn-i{
-    flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;
-    border:none;background:transparent;color:var(--text-faint);font-size:.66rem;font-weight:700;
-  }
-  .mobile-nav .mn-i svg{width:22px;height:22px}
-  .mobile-nav .mn-i.active{color:var(--accent)}
+  .toast.out{opacity:0;transform:translateY(-6px);transition:.3s}
+  @keyframes toastin{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
 
   .boot{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:300}
   .boot.hide{display:none}
   .spinner{width:44px;height:44px;border:3px solid rgba(148,163,184,.2);border-top-color:var(--accent);border-radius:50%;animation:rot .8s linear infinite}
-
-  @media(max-width:860px){
-    .sidebar{display:none}
-    .mobile-nav{display:flex}
+  .empty-state{
+    background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.015));
+    border:1px dashed var(--line-strong);border-radius:var(--r-lg);padding:44px 20px;text-align:center;
+    display:flex;flex-direction:column;align-items:center;gap:12px;color:var(--text-dim);
   }
-  code{background:rgba(148,163,184,.12);padding:2px 6px;border-radius:6px;font-size:.82em}
-  a{color:var(--accent-2)}
+  .empty-state svg{width:40px;height:40px;color:var(--text-faint)}
 </style>
 </head>
 <body>
-
 <div class="boot" id="boot"><div class="spinner"></div></div>
 
-<div class="app">
-  <aside class="sidebar">
+<div class="wrap">
+  <header>
+    <div class="brand-mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></div>
     <div class="brand">
-      <div class="brand-mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></div>
-      <div>
-        <h1>Mon Carillon</h1>
-        <p id="brand-inst">Doorbell MQTT UniFi</p>
-      </div>
+      <h1>Mon Carillon</h1>
+      <p>Image et sonnerie du doorbell</p>
     </div>
-    <nav class="nav" id="nav">
-      <button class="nav-item active" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg>Accueil</button>
-      <button class="nav-item" data-tab="profiles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.5-3.5L6 21"/></svg>Profils</button>
-      <button class="nav-item" data-tab="sounds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Sons</button>
-      <button class="nav-item" data-tab="config"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.09a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>Configuration</button>
-    </nav>
-    <div class="sidebar-foot">
-      <span class="ver" id="side-ver">—</span><br>Version du service
+  </header>
+
+  <section class="profile-bar">
+    <div class="profile-row">
+      <select id="profile-select" aria-label="Profil"></select>
+      <button class="btn btn-icon btn-primary" id="btn-new" title="Nouveau profil" aria-label="Nouveau profil">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+      </button>
+      <button class="btn btn-icon btn-danger" id="btn-del" title="Supprimer le profil" aria-label="Supprimer le profil">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+      </button>
+      <button class="btn btn-icon" id="btn-settings" title="Réglages" aria-label="Réglages">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.09a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+      </button>
     </div>
-  </aside>
-
-  <main class="main">
-    <div class="topbar">
-      <div class="title">
-        <h2 id="page-title">Accueil</h2>
-        <p id="page-sub">Tableau de bord de votre sonnette</p>
-      </div>
-      <span class="chip" id="instance-chip"><span class="dot"></span><span id="chip-label">—</span></span>
+    <div class="status-row">
+      <span class="badge dim" id="status-badge"><span class="dot"></span><span id="status-text">…</span></span>
+      <span class="status-note" id="status-note"></span>
     </div>
+  </section>
 
-    <!-- HOME -->
-    <section class="view active" id="view-home">
-      <div class="stat-grid" id="stats"></div>
+  <main id="cards" class="cards"></main>
 
-      <div class="card">
-        <div class="card-head"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg></div>
-          <div><h3>Actions rapides</h3><div class="sub">Appliquent les réglages directement sur la sonnette</div></div>
-        </div>
-        <div class="quick-actions" id="quick-actions"></div>
-      </div>
-
-      <div class="card">
-        <div class="card-head"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v5h5"/><path d="M20 11a8 8 0 0 0-14-5L3 12"/><path d="M21 17v-5h-5"/><path d="M4 13a8 8 0 0 0 14 5l3-3"/></svg></div>
-          <div><h3>À propos</h3><div class="sub">Chemins et détail de l'installation</div></div>
-        </div>
-        <div id="about-body"></div>
-      </div>
-    </section>
-
-    <!-- PROFILES -->
-    <section class="view" id="view-profiles">
-      <div id="profiles-grid"></div>
-    </section>
-
-    <!-- SOUNDS -->
-    <section class="view" id="view-sounds">
-      <div class="card">
-        <div class="card-head"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
-          <div><h3>Effets sonores (SFX)</h3><div class="sub">Joués ponctuellement, sans modifier l'anneau de la sonnette</div></div>
-        </div>
-        <div id="sfx-body"></div>
-      </div>
-      <div class="card">
-        <div class="card-head"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 3 .2"/><path d="M21 12v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6"/><path d="M4 12a6 6 0 0 1 12 0v2"/></svg></div>
-          <div><h3>Bibliothèque de sons</h3><div class="sub">Fichiers disponibles dans le dossier <code id="sounds-path">/sounds</code></div></div>
-        </div>
-        <div class="upload-row" style="margin-bottom:14px">
-          <button class="btn btn-primary" id="upload-sound-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>Ajouter un son</button>
-          <input type="file" id="upload-sound-input" accept=".ogg,.wav" style="display:none">
-          <span style="font-size:.78rem;color:var(--text-faint)">.ogg ou .wav — inférieur à 1 Mo</span>
-        </div>
-        <div class="row-list" id="sounds-list"></div>
-      </div>
-    </section>
-
-    <!-- CONFIG -->
-    <section class="view" id="view-config">
-      <div class="banner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/></svg>
-        <div>Les modifications de la configuration ne sont <strong>actives qu'après redémarrage du conteneur</strong>. Les valeurs définies par variables d'environnement prennent le dessus.</div>
-      </div>
-      <div id="config-form"></div>
-      <div style="display:flex;gap:10px;justify-content:flex-end">
-        <button class="btn btn-primary btn-block" id="save-config-btn" style="max-width:420px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>Enregistrer la configuration</button>
-      </div>
-    </section>
-  </main>
+  <audio id="audio-preview" preload="none"></audio>
 </div>
 
-<nav class="mobile-nav" id="mn">
-  <button class="mn-i active" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg>Accueil</button>
-  <button class="mn-i" data-tab="profiles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.5-3.5L6 21"/></svg>Profils</button>
-  <button class="mn-i" data-tab="sounds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Sons</button>
-  <button class="mn-i" data-tab="config"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.09a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>Config</button>
-</nav>
+<div class="actions">
+  <div class="actions-inner">
+    <button class="btn" id="btn-save">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>
+      <span>Enregistrer</span>
+    </button>
+    <button class="btn btn-primary" id="btn-sync">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+      <span>Synchroniser avec le carillon</span>
+    </button>
+  </div>
+</div>
 
 <div class="toasts" id="toasts"></div>
-<div class="backdrop" id="modal">
-  <div class="modal" id="modal-box"></div>
-</div>
+<div class="backdrop" id="modal"><div class="modal" id="modal-box"></div></div>
 
 <script>
 "use strict";
@@ -417,39 +278,45 @@
 const $ = (s)=>document.querySelector(s);
 const esc = (s)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const enc = encodeURIComponent;
-const isMobile = ()=>window.innerWidth<=860;
-
-function wait(ms){return new Promise(r=>setTimeout(r,ms));}
 
 const ICONS = {
-  play:'<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M8 5v14l11-7z"/></svg>',
-  refresh:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>',
-  shield:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>',
-  flask:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v6L4.5 18.5A2 2 0 0 0 6.3 22h11.4a2 2 0 0 0 1.8-3.5L14 8V2"/><path d="M8 2h8"/><path d="M7 15h10"/></svg>',
-  download:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>',
-  trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>',
-  upload:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>',
-  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
-  x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>',
-  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>',
-  bell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
   image:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.5-3.5L6 21"/></svg>',
   music:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
-  swap:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M8 21H3v-5"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/></svg>',
-  folder:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.5 3.3A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>',
-  info:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>',
+  play:'<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M8 5v14l11-7z"/></svg>',
+  stop:'<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+  upload:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>',
+  wand:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 4 5 5"/><path d="M3 21 17 7l4 4L7 25"/><path d="M9 4v2"/><path d="M4 9h2"/><path d="M18 17v2"/><path d="M17 4h2"/></svg>',
+  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>',
+  trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
+  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+  x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>',
   alert:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/></svg>',
-  volume:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
-  chev:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
+  info:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>',
+  bell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
 };
 function icon(name){return ICONS[name]||'';}
 
+/* ---------- state ---------- */
+let state = null;
+let selectedName = null;
+let pending = null;       // editable metadata for selected profile
+let dirty = false;
+const sync = { supported:false, loading:false, error:null, byName:{} };
+const revs = {};
+const LOAD_TS = Date.now();
+
+function currentProfile(){
+  if(!state || !selectedName) return null;
+  return state.profiles.find(p=>p.name===selectedName) || null;
+}
+function bumpRev(name){ revs[name]=(revs[name]||0)+1; }
+function imgUrl(name){ return `/api/profiles/${enc(name)}/image?v=${LOAD_TS}-${revs[name]||0}`; }
+function sndUrl(name){ return `/api/profiles/${enc(name)}/sound?v=${LOAD_TS}-${revs[name]||0}`; }
+
 /* ---------- API ---------- */
-let state=null;
-let sync=null; // {supported, byName} — live comparison of local profiles vs the doorbell
 async function api(path, opts={}){
   const r = await fetch(path, opts);
-  let data=null;
+  let data = null;
   try{ data = await r.json(); }catch(e){}
   if(!r.ok){
     const err = new Error(data?.error || ('Erreur HTTP '+r.status));
@@ -458,15 +325,13 @@ async function api(path, opts={}){
   }
   return data;
 }
-
-/* French labels for doorbell action error codes (otherwise backend messages are English). */
 const ERR_MAP = {
   2001:'Impossible de joindre le broker MQTT',
   3001:'Impossible de se connecter à la sonnette (SSH)',
   3002:'Authentification SSH refusée',
   3100:'Commande échouée sur la sonnette',
   3101:'La sonnette ne répond plus (délai dépassé)',
-  3200:'Échec du transfert de fichier (SCP)',
+  3200:'Échec du transfert de fichier',
   4001:'Profil introuvable',
   4002:'Profil invalide',
   4003:'Échec du téléchargement depuis la sonnette',
@@ -476,17 +341,13 @@ const ERR_MAP = {
   4200:'Échec de l’application du profil',
   4205:'Permission refusée en appliquant le profil',
   4301:'Stockage de la sonnette plein',
-  4400:'Échec de l’effet sonore',
-  4401:'Effet sonore introuvable',
-  4404:'Échec de la lecture du son',
-  5007:'Réponse illisible de la sonnette',
 };
 function humanErr(e){
   if(e && e.code && ERR_MAP[e.code]) return ERR_MAP[e.code];
   return (e && e.message) ? e.message : 'Erreur inconnue';
 }
 
-/* ---------- toasts ---------- */
+/* ---------- toasts & modal ---------- */
 function toast(msg, type='info'){
   const wrap = $('#toasts');
   const t = document.createElement('div');
@@ -495,554 +356,820 @@ function toast(msg, type='info'){
   wrap.appendChild(t);
   setTimeout(()=>{t.classList.add('out'); setTimeout(()=>t.remove(),320);}, 3800);
 }
-
-/* ---------- modals & confirm ---------- */
-function openModal(html){
-  const b=$('#modal'); $('#modal-box').innerHTML = html; b.classList.add('open');
-  document.body.style.overflow='hidden';
+function openModal(html, wide=false){
+  const box = $('#modal-box');
+  box.className = 'modal'+(wide?' wide':'');
+  box.innerHTML = html;
+  $('#modal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+  $('#modal').onclick = (e)=>{ if(e.target.id==='modal') closeModal(); };
+  box.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeModal);
 }
 function closeModal(){
-  $('#modal').classList.remove('open'); document.body.style.overflow='';
+  $('#modal').classList.remove('open');
+  $('#modal-box').innerHTML='';
+  document.body.style.overflow='';
+  if(toolPreviewTimer){ clearInterval(toolPreviewTimer); toolPreviewTimer=null; }
+  toolImages.forEach(i=>{ if(i.url) URL.revokeObjectURL(i.url); });
+  toolImages = [];
 }
-function confirmDialog(title, msg, onYes, danger=true){
-  openModal(
-    '<div class="modal-head"><h3>'+esc(title)+'</h3><button class="modal-x" data-close>'+icon('x')+'</button></div>'+
-    '<div class="modal-body"><p style="color:var(--text-dim)">'+esc(msg)+'</p></div>'+
-    '<div class="modal-foot"><button class="btn" data-close>Annuler</button><button class="btn '+(danger?'btn-danger':'btn-primary')+'" id="confirm-yes">'+esc(title)+'</button></div>'
-  );
-  $('#modal').onclick=(e)=>{ if(e.target.dataset.close===''||e.target.id==='modal-box') closeModal(); };
-  $('#confirm-yes').onclick=async()=>{ const res=onYes(); if(res&&res.finally) try{ await res; }catch(e){} if(!res||typeof res.then!=='function') closeModal(); };
-}
-async function promptProfileName(){
-  openModal(
-    '<div class="modal-head"><h3>Nouveau profil</h3><button class="modal-x" data-close>'+icon('x')+'</button></div>'+
-    '<div class="modal-body"><div class="field"><label>Nom du profil</label><input type="text" id="np-name" placeholder="Ex. Halloween, Vacances, Logo…" maxlength="60"><span class="hint">Un dossier sera créé automatiquement (ex. « halloween »).</span></div></div>'+
-    '<div class="modal-foot"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="np-create">Créer</button></div>'
-  );
-  $('#modal').onclick=(e)=>{ if(e.target.dataset.close===''||e.target.id==='modal-box') closeModal(); };
-  const go=async()=>{
-    const val=$('#np-name').value.trim();
-    if(!val){ toast('Indiquez un nom de profil','error'); return; }
-    const btn=$('#np-create'); btn.disabled=true; btn.innerHTML=btn.innerHTML.replace('Créer','<span class="spin"></span>');
-    try{ const p=await api('api/profiles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:val})});
-      state.profiles.push(p); state.profiles.sort((a,b)=>a.name.localeCompare(b.name));
-      closeModal(); renderProfiles(); toast('Profil « '+p.name+' » créé','success');
-    }catch(e){ toast(humanErr(e),'error'); btn.disabled=false; btn.innerHTML='Créer'; }
+
+/* ---------- profile selection / pending ---------- */
+function initPending(p){
+  const dur = p.welcome.durationMs > 0 ? p.welcome.durationMs : 3000;
+  pending = {
+    durationMs: dur / 1000,
+    count: Math.max(1, p.welcome.count || 1),
+    loop: !!p.welcome.loop,
+    welcomeEnabled: !!(p.welcome.enabled && p.hasImage),
+    volume: Number.isFinite(p.ringButton.volume) ? p.ringButton.volume : 100,
+    repeatTimes: p.ringButton.repeatTimes || 1,
+    ringEnabled: !!(p.ringButton.enabled && p.hasSound),
   };
-  $('#np-create').onclick=go;
-  $('#np-name').addEventListener('keydown',e=>{ if(e.key==='Enter') go(); });
-  setTimeout(()=>$('#np-name').focus(),40);
+}
+function selectProfile(name, opts={}){
+  if(selectedName !== name) stopAudio();
+  selectedName = name;
+  dirty = !!opts.dirty;
+  const p = currentProfile();
+  if(p) initPending(p);
+  try{ localStorage.setItem('doorbell.profile', name || ''); }catch(e){}
+  render();
+  if(!opts.skipSync) refreshSync();
+}
+function replaceProfile(p){
+  const i = state.profiles.findIndex(x=>x.name===p.name);
+  if(i>=0) state.profiles[i]=p; else state.profiles.push(p);
+  state.profiles.sort((a,b)=>a.name.localeCompare(b.name));
 }
 
-/* ---------- tabs ---------- */
-function setTab(name){
-  const titles={home:['Accueil','Tableau de bord de votre sonnette'],profiles:['Profils','Image d’animation et sonnerie'],sounds:['Sons','Effets sonores ponctuels'],config:['Configuration','Connexions et réglages avancés']};
-  document.querySelectorAll('.nav-item,.mn-i').forEach(b=>b.classList.toggle('active', b.dataset.tab===name));
-  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active', v.id==='view-'+name));
-  $('#page-title').textContent=titles[name][0]; $('#page-sub').textContent=titles[name][1];
-  if(name==='profiles') renderProfiles();
-  if(name==='sounds') renderSounds();
+/* ---------- status badge ---------- */
+function statusInfo(){
+  const p = currentProfile();
+  if(!p) return {txt:'Aucun profil', cls:'dim'};
+  if(state.app.applyMethod !== 'ipc') return {txt:'Statut indisponible', cls:'dim'};
+  if(dirty) return {txt:'Non synchronisé', cls:'warn'};
+  if(sync.loading) return {txt:'Vérification…', cls:'dim'};
+  if(sync.error) return {txt:'Statut indisponible', cls:'dim'};
+  const s = sync.byName[selectedName];
+  if(s==='identical') return {txt:'Synchronisé', cls:'ok'};
+  if(s==='different') return {txt:'Non synchronisé', cls:'warn'};
+  return {txt:'Statut inconnu', cls:'dim'};
 }
-document.querySelectorAll('.nav-item,.mn-i').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
-
-/* ---------- HOME ---------- */
-function fmtTime(ts){ if(!ts) return '—'; return new Date(ts*1000).toLocaleString('fr-FR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}); }
-function renderHome(){
-  const s=state.status;
-  const method=state.app.applyMethod==='ipc'?'IPC (rapide)':'Héritage (lent)';
-  $('#stats').innerHTML=
-    stat('Instance',esc(state.app.instanceHuman),'')+
-    stat('Méthode',esc(method),'')+
-    stat('Dernier profil', s?esc(s.profileName):'Aucun appliqué', s?({ipc:'ok',legacy:'warn'})[s.applyMethod]||'dim':'dim')+
-    stat('Dernière application', s?fmtTime(s.appliedAt):'—','');
-  $('#quick-actions').innerHTML='';
-  const actions=[
-    ['api/actions/reapply','Réappliquer','refresh','Réapplique le dernier profil appliqué'],
-    ['api/actions/validate','Valider','shield','Compare la sonnette au profil attendu'],
-    (state.app.applyMethod==='ipc'?['api/actions/sync','Synchroniser','swap','Récupère la configuration actuelle de la sonnette dans le dernier profil appliqué']:null),
-    ['api/actions/test','Tester','flask','Applique le profil de test sur la sonnette'],
-    ['api/actions/download','Télécharger','download','Récupère les réglages actuels de la sonnette'],
-  ].filter(Boolean);
-  for(const [path,txt,ic,tip] of actions){
-    const b=document.createElement('button');
-    b.className='btn'; b.innerHTML=icon(ic)+'<span>'+txt+'</span>'; b.title=tip;
-    b.onclick=async()=>{
-      b.disabled=true; const old=b.innerHTML; b.innerHTML=icon(ic)+'<span class="spin"></span>';
-      try{
-        await api(path,{method:'POST'});
-        toast(txt+' terminé','success');
-        state=await api('api/bootstrap');
-        render();
-        loadSyncStatus();
-      }
-      catch(e){ toast(humanErr(e),'error'); }
-      b.disabled=false; b.innerHTML=old;
-    };
-    $('#quick-actions').appendChild(b);
+function updateBadge(){
+  const info = statusInfo();
+  const badge = $('#status-badge');
+  badge.className = 'badge '+info.cls;
+  $('#status-text').textContent = info.txt;
+  let note = '';
+  if(state && state.app.applyMethod !== 'ipc') note = 'La méthode « héritage » ne permet pas de comparer le carillon.';
+  else if(info.txt==='Synchronisé') note = 'Le profil correspond à ce qui est sur le carillon.';
+  else if(info.txt==='Non synchronisé') note = dirty ? 'Modifications locales non envoyées.' : 'Le carillon affiche autre chose.';
+  $('#status-note').textContent = note;
+}
+async function refreshSync(){
+  if(!state || state.app.applyMethod !== 'ipc'){ updateBadge(); return; }
+  sync.loading = true; sync.error = null; updateBadge();
+  try{
+    const s = await api('/api/sync/status');
+    sync.supported = !!s.supported;
+    sync.byName = {};
+    (s.profiles||[]).forEach(p=>{ sync.byName[p.name] = p.status; });
+  }catch(e){
+    sync.error = e;
   }
-  const paths=state.paths||{};
-  $('#about-body').innerHTML=
-    '<div class="form-grid">'+
-      infoRow('Dossier des profils',paths.profilesDir)+
-      infoRow('Dossier des sons',paths.soundsDir)+
-      infoRow('Fichier de configuration',paths.configPath)+
-      infoRow('Version du service',state.app.version)+
-    '</div>';
+  sync.loading = false;
+  updateBadge();
 }
-function stat(k,v,tone){
-  const cls=tone?('badge '+tone):'';
-  return '<div class="stat"><div class="k">'+esc(k)+'</div><div class="v'+(k==='Instance'?'':' mono')+'" title="'+esc(v)+'">'+esc(v)+
-    (tone?'&nbsp;&nbsp;<span class="'+cls+'" style="font-size:.68rem;vertical-align:middle">'+tone+'</span>':'')+'</div></div>';
-}
-function infoRow(k,v){ return '<div><div style="font-size:.78rem;color:var(--text-faint);font-weight:650">'+esc(k)+'</div><div style="font-size:.9rem;font-weight:600;word-break:break-all">'+esc(v)+'</div></div>'; }
 
-/* ---------- PROFILES ---------- */
-function profileFromState(name){ return state.profiles.find(p=>p.name===name); }
-function renderProfiles(){
-  const g=$('#profiles-grid');
-  if(!state.profiles.length){
-    g.innerHTML='<div class="card" style="background:transparent;border-style:dashed"><div class="empty">'+icon('image')+
-      '<div style="font-weight:700;color:var(--text)">Aucun profil pour le moment</div>'+
-      '<p style="margin:6px 0 16px">Créez un profil puis ajoutez une image d’animation et une sonnerie.</p>'+
-      '<button class="btn btn-primary" data-new-profile>'+icon('plus')+'Créer un profil</button></div></div>';
-    g.querySelector('[data-new-profile]').onclick=promptProfileName;
+/* ---------- rendering ---------- */
+function render(){
+  const p = currentProfile();
+  const sel = $('#profile-select');
+  sel.innerHTML = state.profiles.map(x=>`<option value="${esc(x.name)}"${x.name===selectedName?' selected':''}>${esc(x.name)}</option>`).join('');
+  sel.disabled = !state.profiles.length;
+  $('#btn-new').disabled = false;
+  $('#btn-del').disabled = !p;
+  $('#btn-save').disabled = !p;
+  $('#btn-sync').disabled = !p;
+  updateBadge();
+
+  const cards = $('#cards');
+  if(!p){
+    cards.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
+      ${icon('bell')}
+      <div style="font-weight:700;color:var(--text)">Aucun profil</div>
+      <div>Créez un profil pour choisir une image et une sonnerie.</div>
+      <button class="btn btn-primary" id="empty-new">${icon('plus')}Nouveau profil</button>
+    </div>`;
+    $('#empty-new').onclick = createProfileDialog;
     return;
   }
-  const top=document.createElement('div');
-  top.style.cssText='display:flex;justify-content:flex-end;margin-bottom:16px';
-  const nb=document.createElement('button'); nb.className='btn btn-primary'; nb.innerHTML=icon('plus')+'Nouveau profil'; nb.onclick=promptProfileName;
-  top.appendChild(nb); g.innerHTML=''; g.appendChild(top);
 
-  const grid=document.createElement('div'); grid.className='grid grid-3';
-  for(const p of state.profiles){
-    const card=document.createElement('div'); card.className='card pcard';
-    const st=sync&&sync.supported?(sync.byName||{})[p.name]:null;
-    const syncBadge=st==='identical'
-      ?'<span class="badge ok" title="Profil identique à la sonnette">'+icon('check')+'En sync</span>'
-      :st==='different'
-        ?'<span class="badge warn" title="La sonnette diffère de ce profil — Récupérer (ou Appliquer) pour les aligner">'+icon('alert')+'Différences</span>'
-        :(sync&&sync.supported?'<span class="badge dim" title="État non vérifié">…</span>':'');
-    card.innerHTML=
-      ('<div class="pthumb">'+(p.hasImage?'<img src="api/profiles/'+enc(p.name)+'/image" alt="" loading="lazy">':'<div class="placeholder">'+icon('image')+'Aucune image</div>')+'</div>')+
-      '<div class="pbody">'+
-        '<div class="pname">'+esc(p.name)+'</div>'+
-        '<div class="pmeta">'+
-          (p.welcome.enabled&&p.welcome.file?'Image&nbsp;: '+esc(p.welcome.file)+'<br>':'')+
-          (p.ringButton.enabled&&p.ringButton.file?'Son&nbsp;: '+esc(p.ringButton.file):'')+
-        '</div>'+
-        '<div class="pbadges">'+
-          '<span class="badge '+(p.hasImage?'ok':'dim')+'">'+esc(p.hasImage?'Image OK':'Sans image')+'</span>'+
-          '<span class="badge '+(p.hasSound?'ok':'dim')+'">'+esc(p.hasSound?'Son OK':'Sans son')+'</span>'+
-          syncBadge+
-        '</div>'+
-        '<div class="pactions">'+
-          '<button class="btn btn-sm" data-edit="'+esc(p.name)+'">Modifier</button>'+
-          (sync&&sync.supported?'<button class="btn btn-sm" data-pull="'+esc(p.name)+'" title="Récupère la configuration actuelle de la sonnette dans ce profil">'+icon('download')+'Récupérer</button>':'')+
-          '<button class="btn btn-sm btn-primary" data-apply="'+esc(p.name)+'">'+icon('bell')+'Appliquer</button>'+
-        '</div>'+
-      '</div>';
-    card.querySelector('[data-edit]').onclick=()=>openProfileEditor(p.name);
-    card.querySelector('[data-apply]').onclick=()=>applyProfile(p.name, card.querySelector('[data-apply]'));
-    const pb=card.querySelector('[data-pull]'); if(pb) pb.onclick=()=>pullProfile(p.name, pb);
-    grid.appendChild(card);
+  /* ---- Image card ---- */
+  const imgActive = pending.welcomeEnabled && p.hasImage;
+  const count = Math.max(1, pending.count || 1);
+  const dur = Math.max(0.1, pending.durationMs || 3);
+  let imageBody;
+  if(imgActive){
+    imageBody = `<div class="sprite-view" style="--sz:200px;--n:${count};--dur:${dur}s">
+        <div class="sprite-strip" style="background-image:url('${imgUrl(p.name)}')"></div>
+      </div>
+      <div class="media-meta">${esc(p.welcome.file)} — ${count} image${count>1?'s':''} · ${dur.toFixed(1)} s</div>`;
+  } else {
+    imageBody = `<div class="placeholder">${icon('image')}<span>Aucune image sur l'écran</span></div>`;
   }
-  g.appendChild(grid);
+
+  /* ---- Sound card ---- */
+  const sndActive = pending.ringEnabled && p.hasSound;
+
+  cards.innerHTML = `
+    <section class="card">
+      <div class="card-head">
+        <div class="ic">${icon('image')}</div>
+        <div><h2>Image de l’écran</h2><p>Animation affichée sur le carillon</p></div>
+      </div>
+      <div class="media-box">
+        ${imageBody}
+        <div class="media-actions">
+          <button class="btn btn-sm" id="btn-upload-image">${icon('upload')}Changer l'image</button>
+          <button class="btn btn-sm" id="btn-tool-image">${icon('wand')}Préparer une image</button>
+          ${imgActive?`<button class="btn-link" id="btn-remove-image">Retirer</button>`:''}
+        </div>
+        <input type="file" id="file-image" accept=".png,image/png" hidden>
+      </div>
+      <div class="field">
+        <div class="slider-head"><label for="slider-duration">Durée d’affichage</label><span id="dur-val">${dur.toFixed(1)} s</span></div>
+        <input type="range" id="slider-duration" min="0.5" max="10" step="0.1" value="${Math.min(10,Math.max(0.5,dur))}">
+        <span class="hint">Durée totale de l’animation (${count>1?count+' images':`${(1/dur).toFixed(1)} image/s`}). Le nombre d’images est détecté automatiquement.</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div class="ic">${icon('music')}</div>
+        <div><h2>Sonnerie</h2><p>Son joué quand on sonne au carillon</p></div>
+      </div>
+      <div class="media-box">
+        ${sndActive
+          ? `<div style="color:var(--accent)">${icon('music')}</div><div class="media-meta">${esc(p.ringButton.file)}</div>`
+          : `<div class="placeholder">${icon('music')}<span>Aucune sonnerie</span></div>`}
+        <div class="media-actions">
+          ${sndActive?`<button class="btn btn-sm" id="btn-play-sound">${icon('play')}Écouter</button>`:''}
+          <button class="btn btn-sm" id="btn-upload-sound">${icon('upload')}Changer la sonnerie</button>
+          ${sndActive?`<button class="btn-link" id="btn-remove-sound">Retirer</button>`:''}
+        </div>
+        <input type="file" id="file-sound" accept=".ogg,.wav" hidden>
+      </div>
+      <div class="field">
+        <div class="slider-head"><label for="slider-volume">Volume</label><span id="vol-val">${pending.volume} %</span></div>
+        <input type="range" id="slider-volume" min="0" max="100" step="1" value="${pending.volume}">
+        <span class="hint">Fichier OGG ou WAV (moins de 1 Mo).</span>
+      </div>
+    </section>
+  `;
+
+  /* ---- bindings ---- */
+  const durSlider = $('#slider-duration');
+  durSlider.oninput = ()=>{
+    pending.durationMs = parseFloat(durSlider.value);
+    dirty = true;
+    $('#dur-val').textContent = pending.durationMs.toFixed(1)+' s';
+    const strip = document.querySelector('.sprite-view');
+    if(strip) strip.style.setProperty('--dur', pending.durationMs+'s');
+    updateBadge();
+  };
+  const volSlider = $('#slider-volume');
+  volSlider.oninput = ()=>{
+    pending.volume = parseInt(volSlider.value,10)||0;
+    dirty = true;
+    $('#vol-val').textContent = pending.volume+' %';
+    updateBadge();
+  };
+
+  if(imgActive){
+    $('#btn-remove-image').onclick = ()=>removeAsset('image');
+  }
+  if(sndActive){
+    $('#btn-remove-sound').onclick = ()=>removeAsset('sound');
+    const playBtn = $('#btn-play-sound');
+    playBtn.onclick = ()=>toggleAudio(p.name, playBtn);
+  }
+  $('#btn-upload-image').onclick = ()=>$('#file-image').click();
+  $('#btn-tool-image').onclick = openImageTool;
+  $('#btn-upload-sound').onclick = ()=>$('#file-sound').click();
+  $('#file-image').onchange = (e)=>{ const f=e.target.files[0]; e.target.value=''; if(f) uploadImageDirect(f); };
+  $('#file-sound').onchange = (e)=>{ const f=e.target.files[0]; e.target.value=''; if(f) uploadSound(f); };
 }
 
-async function pullProfile(name, btn){
-  btn.disabled=true; const old=btn.innerHTML; btn.innerHTML=icon('download')+'<span class="spin"></span>';
+/* ---------- audio preview ---------- */
+let playingName = null;
+function stopAudio(){
+  const au = $('#audio-preview');
+  au.pause();
+  au.removeAttribute('src');
+  au.load();
+  playingName = null;
+  const btn = $('#btn-play-sound');
+  if(btn) btn.innerHTML = icon('play')+'Écouter';
+}
+function toggleAudio(name, btn){
+  const au = $('#audio-preview');
+  if(playingName===name && !au.paused){
+    stopAudio();
+    return;
+  }
+  stopAudio();
+  playingName = name;
+  au.src = sndUrl(name);
+  au.play().then(()=>{ btn.innerHTML = icon('stop')+'Arrêter'; })
+    .catch(()=>{ toast('Aperçu audio indisponible','error'); stopAudio(); });
+  au.onended = ()=>{ if(playingName===name) stopAudio(); };
+}
+
+/* ---------- persistence actions ---------- */
+function setBusy(busy){
+  document.querySelectorAll('button, input, select').forEach(el=>{ el.disabled = busy; });
+}
+
+async function persistMetadata(){
+  const body = {
+    welcome: {
+      enabled: pending.welcomeEnabled,
+      loop: pending.loop,
+      count: Math.max(1, Math.round(pending.count)),
+      durationMs: Math.max(100, Math.round(pending.durationMs*1000)),
+    },
+    ringButton: {
+      enabled: pending.ringEnabled,
+      repeatTimes: pending.repeatTimes || 1,
+      volume: Math.max(0, Math.min(100, Math.round(pending.volume))),
+    },
+  };
+  const updated = await api(`/api/profiles/${enc(selectedName)}/metadata`, {
+    method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
+  });
+  replaceProfile(updated);
+  dirty = false;
+  return updated;
+}
+
+async function onSave(){
+  if(!currentProfile()) return;
+  const btn = $('#btn-save');
+  const old = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span><span>Enregistrement…</span>';
   try{
-    await api('api/profiles/'+enc(name)+'/sync',{method:'POST'});
-    state=await api('api/bootstrap');
-    renderProfiles();
-    await loadSyncStatus();
-    toast('Profil « '+name+' » récupéré depuis la sonnette','success');
-  }catch(e){ toast(humanErr(e),'error'); }
-  btn.disabled=false; btn.innerHTML=old;
+    await persistMetadata();
+    render();
+    toast('Profil enregistré','success');
+    refreshSync();
+  }catch(e){
+    toast(humanErr(e),'error');
+    btn.disabled = false; btn.innerHTML = old;
+  }
 }
 
-/* Live comparison of each local profile against the doorbell (IPC only). */
-async function loadSyncStatus(){
+async function onSync(){
+  if(!currentProfile()) return;
+  setBusy(true);
+  const btn = $('#btn-sync');
+  const old = btn.innerHTML;
+  btn.innerHTML = '<span class="spin"></span><span>Synchronisation…</span>';
   try{
-    const s=await api('api/sync/status');
-    sync={supported:!!s.supported, byName:{}};
-    (s.profiles||[]).forEach(p=>sync.byName[p.name]=p.status);
-  }catch(e){ sync=null; }
-  if(sync) renderProfiles();
+    await persistMetadata();
+    await api(`/api/profiles/${enc(selectedName)}/apply`, {method:'POST'});
+    state = await api('/api/bootstrap');
+    render();
+    toast('Carillon synchronisé','success');
+    refreshSync();
+  }catch(e){
+    toast(humanErr(e),'error');
+    render();
+  }
 }
 
-async function applyProfile(name, btn){
-  btn.disabled=true; const old=btn.innerHTML; btn.innerHTML=icon('bell')+'<span class="spin"></span>';
-  try{ await api('api/profiles/'+enc(name)+'/apply',{method:'POST'}); toast('Profil « '+name+' » appliqué sur la sonnette','success'); loadSyncStatus(); }
-  catch(e){ toast(humanErr(e),'error'); }
-  btn.disabled=false; btn.innerHTML=old;
-}
-
-function switchBtn(el, on){ el.classList.toggle('on', on); el.setAttribute('aria-checked', on); }
-
-function openProfileEditor(name){
-  const p=profileFromState(name); if(!p) return;
-  const audioHtml='<audio data-src="api/profiles/'+enc(name)+'/sound" style="display:none"></audio>';
-  openModal(
-    '<div class="modal-head"><h3>'+esc(p.name)+'</h3>'+
-      '<span class="badge dim" style="margin-right:auto">profile.json</span>'+
-      '<button class="modal-x" data-close>'+icon('x')+'</button></div>'+
-    '<div class="modal-body">'+audioHtml+
-
-      /* Animation */
-      '<div class="section-title">'+icon('image')+'Animation d’accueil (image)</div>'+
-      '<div class="asset-box" id="anim-preview">'+
-        (p.hasImage?'<img src="api/profiles/'+enc(name)+'/image?v='+Date.now()+'" alt="" style="max-height:130px;border-radius:8px">':'<div style="color:var(--text-faint)">'+icon('image')+'Aucune image</div>')+
-        '<div class="file-name" id="anim-file">'+ (p.welcome.file?esc(p.welcome.file):'—') +'</div>'+
-      '</div>'+
-      '<div class="row-toggle" style="margin-top:12px"><div><div class="lbl">Affichée sur l’écran</div><div class="hint">Active la séquence d’images lors de l’accueil</div></div>'+
-      '<button class="switch'+(p.welcome.enabled?' on':'')+'" id="anim-enable" role="switch"></button></div>'+
-      '<div class="form-grid" style="margin-top:14px">'+
-        fieldNum('count','Images (frames)', p.welcome.count, 1, 2000)+
-        fieldNum('durationMs','Durée totale (ms)', p.welcome.durationMs, 0, 60000)+
-      '</div>'+
-      '<div class="row-toggle" style="margin-top:10px"><div><div class="lbl">Boucle</div><div class="hint">Recommence l’animation en continu</div></div>'+
-      '<button class="switch'+(p.welcome.loop?' on':'')+'" id="anim-loop" role="switch"></button></div>'+
-      '<button class="btn btn-block" style="margin-top:14px" id="anim-upload">'+icon('upload')+'Importer une image (PNG)</button>'+
-      '<input type="file" id="anim-file-input" accept=".png" style="display:none">'+
-
-      '<hr style="border:none;border-top:1px solid var(--line);margin:6px 0">'+
-
-      /* Sonnerie */
-      '<div class="section-title">'+icon('music')+'Sonnerie (bouton)</div>'+
-      '<div class="file-chip" id="ring-row"><div style="color:var(--text-faint)">'+icon('music')+'</div><div class="nm" id="ring-file">'+(p.ringButton.file?esc(p.ringButton.file):'Aucun son')+'</div>'+
-        (p.hasSound?'<button class="btn btn-sm" id="ring-preview">'+icon('play')+'Écouter</button>':'')+
-      '</div>'+
-      '<div class="row-toggle" style="margin-top:12px"><div><div class="lbl">Sonnerie activée</div><div class="hint">Jouée à chaque pression du bouton</div></div>'+
-      '<button class="switch'+(p.ringButton.enabled?' on':'')+'" id="ring-enable" role="switch"></button></div>'+
-      '<div class="form-grid" style="margin-top:14px">'+
-        volField('volume','Volume', p.ringButton.volume)+
-        fieldNum('repeatTimes','Répétitions', p.ringButton.repeatTimes, 1, 20)+
-      '</div>'+
-      '<button class="btn btn-block" style="margin-top:14px" id="ring-upload">'+icon('upload')+'Importer un son (OGG / WAV)</button>'+
-      '<input type="file" id="ring-file-input" accept=".ogg,.wav" style="display:none">'+
-    '</div>'+
-    '<div class="modal-foot">'+
-      '<button class="btn btn-danger" id="prof-delete">'+icon('trash')+'Supprimer</button>'+
-      '<button class="btn" id="prof-cancel">Annuler</button>'+
-      '<button class="btn btn-primary" id="prof-save">'+icon('check')+'Enregistrer</button>'+
-      '<button class="btn btn-primary" id="prof-apply" style="background:linear-gradient(135deg,#f59e0b,#f97316);color:#1a0d00;box-shadow:0 8px 26px rgba(249,115,22,.25)">'+icon('bell')+'Appliquer sur la sonnette</button>'+
-    '</div>'
-  );
-  const b=$('#modal'); const bx=$('#modal-box');
-  b.onclick=(e)=>{ if(e.target.dataset.close===''||e.target.id==='modal-box') closeModal(); };
-  $('#prof-cancel').onclick=closeModal;
-  $('#prof-delete').onclick=()=>{
-    closeModal();
-    confirmDialog('Supprimer','Supprimer définitivement le profil « '+name+' » ainsi que ses fichiers ?', async()=>{
-      try{ await api('api/profiles/'+enc(name),{method:'DELETE'});
-        state.profiles=state.profiles.filter(x=>x.name!==name);
-        renderProfiles(); toast('Profil supprimé','success');
-      }catch(e){ toast(humanErr(e),'error'); }
+async function removeAsset(kind){
+  if(!currentProfile()) return;
+  setBusy(true);
+  try{
+    const body = kind==='image'
+      ? { welcome: { enabled: false } }
+      : { ringButton: { enabled: false } };
+    const updated = await api(`/api/profiles/${enc(selectedName)}/metadata`, {
+      method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
     });
-  };
-
-  /* toggles */
-  switchBtn($('#anim-enable'),p.welcome.enabled); switchBtn($('#anim-loop'),p.welcome.loop); switchBtn($('#ring-enable'),p.ringButton.enabled);
-  $('#anim-enable').onclick=()=>switchBtn($('#anim-enable'));  // lazy state read on save
-  $('#anim-loop').onclick=()=>switchBtn($('#anim-loop'));
-  $('#ring-enable').onclick=()=>switchBtn($('#ring-enable'));
-
-  /* volume slider live label */
-  $('#volume').addEventListener('input',e=>$('#volume-t').textContent=e.target.value+' %');
-
-  /* preview play */
-  const au=bx.querySelector('audio');
-  const pp=$('#ring-preview'); if(pp) pp.onclick=()=>{ au.src=au.dataset.src; au.play().catch(()=>toast('Aperçu indisponible','error')); };
-
-  /* upload */
-  const doUp=(input,kind)=>{
-    input.onchange=async()=>{
-      const f=input.files[0]; if(!f) return;
-      const btn=kind==='animation'?$('#anim-upload'):$('#ring-upload');
-      btn.disabled=true; const old=btn.innerHTML; btn.innerHTML=icon('upload')+'<span class="spin"></span>';
-      try{
-        const fd=new FormData(); fd.append('kind', kind==='animation'?'image':'sound'); fd.append('file',f);
-        const p=await api('api/profiles/'+enc(name)+'/upload',{method:'POST',body:fd});
-        replaceProfile(p);
-        openProfileEditor(name); // re-render fresh
-        toast(kind==='animation'?'Image importée':'Son importé','success');
-      }catch(e){ toast(humanErr(e),'error'); }
-    };
-  };
-  doUp($('#anim-file-input'),'animation'); doUp($('#ring-file-input'),'sound');
-  $('#anim-upload').onclick=()=>$('#anim-file-input').click();
-  $('#ring-upload').onclick=()=>$('#ring-file-input').click();
-
-  /* save metadata */
-  $('#prof-save').onclick=async()=>{
-    const btn=$('#prof-save'); btn.disabled=true;
-    const body={
-      welcome:{enabled:$('#anim-enable').classList.contains('on'),loop:$('#anim-loop').classList.contains('on'),
-        count:int('count'),durationMs:int('durationMs')},
-      ringButton:{enabled:$('#ring-enable').classList.contains('on'),volume:int('volume'),repeatTimes:int('repeatTimes')}
-    };
-    try{
-      const p=await api('api/profiles/'+enc(name)+'/metadata',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-      replaceProfile(p); renderProfiles();
-      toast('Réglages enregistrés','success'); closeModal();
-    }catch(e){ toast(humanErr(e),'error'); btn.disabled=false; }
-  };
-
-  /* apply from modal */
-  $('#prof-apply').onclick=async()=>{
-    const btn=$('#prof-apply'); btn.disabled=true; const old=btn.innerHTML; btn.innerHTML=icon('bell')+'<span class="spin"></span>';
-    try{ await api('api/profiles/'+enc(name)+'/apply',{method:'POST'}); toast('Profil appliqué sur la sonnette','success'); closeModal(); }
-    catch(e){ toast(humanErr(e),'error'); btn.disabled=false; btn.innerHTML=old; }
-  };
-}
-function replaceProfile(p){ const i=state.profiles.findIndex(x=>x.name===p.name); if(i>=0) state.profiles[i]=p; else state.profiles.push(p); }
-const int=(id)=>parseInt($('#'+id).value,10)||0;
-function fieldNum(id,label,val,min,max){
-  return '<div class="field"><label for="'+id+'">'+esc(label)+'</label><input type="number" id="'+id+'" value="'+val+'" min="'+min+'" max="'+max+'"></div>';
-}
-function volField(id,label,val){
-  return '<div class="field" style="grid-column:1/-1"><div class="progress-lbl"><label for="'+id+'">'+esc(label)+'</label><span id="'+id+'-t" style="color:var(--accent)">'+val+' %</span></div>'+
-    '<input type="range" id="'+id+'" min="0" max="100" value="'+val+'"></div>';
+    replaceProfile(updated);
+    if(kind==='image') pending.welcomeEnabled = false;
+    else { pending.ringEnabled = false; stopAudio(); }
+    dirty = true;
+    render();
+    toast(kind==='image'?'Image retirée':'Sonnerie retirée','success');
+  }catch(e){ toast(humanErr(e),'error'); render(); }
 }
 
-/* ---------- SOUNDS ---------- */
-function renderSounds(){
-  const sfx=state.sfx||{};
-  const files=state.sfxFiles||[];
-  const presets=sfx.presets||[];
-  $('#sounds-path').textContent=(state.paths&&state.paths.soundsDir)||'/sounds';
-
-  let h='<div class="row-toggle"><div><div class="lbl">Volume par défaut</div><div class="hint">Appliqué aux effets sans volume propre</div></div>'+
-    '<div style="width:min(220px,100%)">'+
-    '<div class="progress-lbl" style="margin-bottom:6px"><span>Volume</span><span id="defvol-t" style="color:var(--accent)">'+(sfx.defaultVolume||100)+' %</span></div>'+
-    '<input type="range" id="defvol" min="0" max="100" value="'+(sfx.defaultVolume||100)+'"></div></div>'+
-    '<div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn btn-primary" id="sfx-save">'+icon('check')+'Enregistrer</button></div>'+
-    '<div class="row-list" style="margin-top:16px" id="sfx-presets"></div>'+
-    (presets.length?'':'<p style="font-size:.8rem;color:var(--text-faint);margin-top:10px">Ajoutez des effets prédéfinis dans la section Configuration.</p>');
-  $('#sfx-body').innerHTML=h;
-
-  $('#defvol').addEventListener('input',e=>$('#defvol-t').textContent=e.target.value+' %');
-  $('#sfx-save').onclick=async()=>{
-    const cfg=JSON.parse(JSON.stringify(state.config||{}));
-    cfg.sfx=cfg.sfx||{}; cfg.sfx.defaultVolume=parseInt($('#defvol').value,10)||0;
-    try{ await saveConfig(cfg); toast('Volume enregistré (redémarrage requis)','success'); }
-    catch(e){ toast(humanErr(e),'error'); }
-  };
-
-  /* preset list */
-  const pr=$('#sfx-presets');
-  if(presets.length){
-    for(const p of presets){
-      const row=document.createElement('div'); row.className='file-chip';
-      row.innerHTML='<div style="color:var(--accent)">'+icon('music')+'</div><div class="nm"><div>'+esc(p.name)+'</div>'+
-        '<div style="font-size:.72rem;color:var(--text-faint);font-weight:500">'+esc(p.file)+' — volume '+(p.volume||('par défaut '+sfx.defaultVolume))+' %</div></div>'+
-        '<button class="btn btn-sm btn-primary" data-play>'+icon('play')+'Jouer</button>';
-      row.querySelector('[data-play]').onclick=()=>playSfx(p.file,p.volume||sfx.defaultVolume,row.querySelector('[data-play]'));
-      pr.appendChild(row);
-    }
+async function uploadImageDirect(file){
+  if(!currentProfile()) return;
+  if(file.size > 1048576){ toast('Image trop volumineuse (max 1 Mo)','error'); return; }
+  // read dimensions to require the 240 x (240*n) sprite format
+  let dims;
+  try{
+    dims = await imageDimensions(file);
+  }catch(e){ toast('Fichier image illisible','error'); return; }
+  if(dims.height !== 240 || dims.width < 240 || dims.width % 240 !== 0){
+    toast('Dimensions incompatibles ('+dims.width+'×'+dims.height+'). Utilisez « Préparer une image ».','error');
+    return;
   }
+  const frames = dims.width / 240;
+  setBusy(true);
+  try{
+    const fd = new FormData();
+    fd.append('kind','image');
+    fd.append('file', file, file.name);
+    await api(`/api/profiles/${enc(selectedName)}/upload`, {method:'POST', body:fd});
+    const body = {
+      welcome: {
+        enabled: true, loop: true, count: frames,
+        durationMs: Math.max(100, Math.round(pending.durationMs*1000)),
+      }
+    };
+    const updated = await api(`/api/profiles/${enc(selectedName)}/metadata`, {
+      method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
+    });
+    replaceProfile(updated);
+    bumpRev(selectedName);
+    pending.count = frames; pending.loop = true; pending.welcomeEnabled = true;
+    dirty = true;
+    render();
+    toast('Image importée','success');
+  }catch(e){ toast(humanErr(e),'error'); render(); }
+}
 
-  /* sounds files */
-  const sl=$('#sounds-list'); sl.innerHTML='';
-  $('#upload-sound-btn').onclick=()=>$('#upload-sound-input').click();
-  $('#upload-sound-input').onchange=async()=>{
-    const f=$('#upload-sound-input').files[0]; if(!f) return;
-    const btn=$('#upload-sound-btn'); btn.disabled=true; const old=btn.innerHTML; btn.innerHTML=icon('upload')+'<span class="spin"></span>';
+async function uploadSound(file){
+  if(!currentProfile()) return;
+  if(file.size > 1048576){ toast('Son trop volumineux (max 1 Mo)','error'); return; }
+  setBusy(true);
+  try{
+    const fd = new FormData();
+    fd.append('kind','sound');
+    fd.append('file', file, file.name);
+    const updated = await api(`/api/profiles/${enc(selectedName)}/upload`, {method:'POST', body:fd});
+    replaceProfile(updated);
+    bumpRev(selectedName);
+    pending.ringEnabled = true;
+    dirty = true;
+    render();
+    toast('Sonnerie importée','success');
+  }catch(e){ toast(humanErr(e),'error'); render(); }
+}
+
+/* ---------- create / delete profile ---------- */
+function createProfileDialog(){
+  openModal(`
+    <div class="modal-head">
+      <h3>Nouveau profil</h3>
+      <button class="modal-x" data-close>${icon('x')}</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label for="new-prof-name">Nom du profil</label>
+        <input type="text" id="new-prof-name" placeholder="Ex. Noël, Halloween, Défaut…" maxlength="60">
+        <span class="hint">Les fichiers seront rangés dans un dossier au même nom.</span>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close>Annuler</button>
+      <button class="btn btn-primary" id="new-prof-create">${icon('plus')}Créer</button>
+    </div>
+  `);
+  const input = $('#new-prof-name');
+  const go = async ()=>{
+    const val = input.value.trim();
+    if(!val){ toast('Indiquez un nom de profil','error'); return; }
+    const btn = $('#new-prof-create'); btn.disabled = true;
     try{
-      const fd=new FormData(); fd.append('file',f);
-      await api('api/sounds',{method:'POST',body:fd});
-      state.sfxFiles.push(f.name); state.sfxFiles.sort();
-      renderSounds(); toast('Son « '+f.name+' » importé','success');
-      $('#upload-sound-input').value='';
-    }catch(e){ toast(humanErr(e),'error'); btn.disabled=false; btn.innerHTML=old; }
-  };
-  if(files.length){
-    for(const f of files){
-      const row=document.createElement('div'); row.className='file-chip';
-      row.innerHTML='<div style="color:var(--text-dim)">'+icon('music')+'</div>'+
-        '<a class="nm" style="text-decoration:none" href="api/sounds/'+enc(f)+'" target="_blank" title="Prévisualiser">'+esc(f)+'</a>'+
-        '<button class="btn btn-sm" data-play>'+icon('play')+'Jouer</button>'+
-        '<button class="btn btn-sm btn-danger" data-del title="Supprimer">'+icon('trash')+'</button>';
-      row.querySelector('[data-play]').onclick=()=>playSfx(f, sfx.defaultVolume||100, row.querySelector('[data-play]'));
-      row.querySelector('[data-del]').onclick=()=>confirmDialog('Supprimer','Supprimer le fichier « '+f+' » ?',async()=>{
-        try{ await api('api/sounds/'+enc(f),{method:'DELETE'});
-          state.sfxFiles=state.sfxFiles.filter(x=>x!==f); renderSounds(); toast('Fichier supprimé','success');
-        }catch(e){ toast(humanErr(e),'error'); }
+      const p = await api('/api/profiles', {
+        method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:val})
       });
-      sl.appendChild(row);
+      replaceProfile(p);
+      closeModal();
+      selectProfile(p.name, {dirty:true, skipSync:true});
+      toast('Profil « '+p.name+' » créé','success');
+      refreshSync();
+    }catch(e){ toast(humanErr(e),'error'); btn.disabled = false; }
+  };
+  $('#new-prof-create').onclick = go;
+  input.addEventListener('keydown', e=>{ if(e.key==='Enter') go(); });
+  setTimeout(()=>input.focus(), 40);
+}
+
+function deleteProfileDialog(){
+  const p = currentProfile(); if(!p) return;
+  if(state.profiles.length <= 1){
+    toast('Impossible de supprimer le dernier profil','error');
+    return;
+  }
+  openModal(`
+    <div class="modal-head">
+      <h3>Supprimer « ${esc(p.name)} »</h3>
+      <button class="modal-x" data-close>${icon('x')}</button>
+    </div>
+    <div class="modal-body">
+      <div class="note">Le profil et ses fichiers (image, sonnerie) seront supprimés définitivement. Le carillon n’est pas modifié.</div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close>Annuler</button>
+      <button class="btn btn-danger" id="del-confirm">${icon('trash')}Supprimer</button>
+    </div>
+  `);
+  $('#del-confirm').onclick = async ()=>{
+    const btn = $('#del-confirm'); btn.disabled = true;
+    try{
+      await api(`/api/profiles/${enc(p.name)}`, {method:'DELETE'});
+      stopAudio();
+      state.profiles = state.profiles.filter(x=>x.name!==p.name);
+      delete sync.byName[p.name];
+      closeModal();
+      const next = state.profiles[0];
+      selectProfile(next ? next.name : null, {skipSync:false});
+      toast('Profil supprimé','success');
+    }catch(e){ toast(humanErr(e),'error'); btn.disabled = false; }
+  };
+}
+
+/* ---------- settings modal ---------- */
+function openSettings(){
+  const cfg = JSON.parse(JSON.stringify(state.config || {}));
+  const mqtt = cfg.mqtt || {};
+  const ssh = cfg.ssh || {};
+  const unifi = cfg.unifi || {};
+  openModal(`
+    <div class="modal-head">
+      <h3>Réglages</h3>
+      <button class="modal-x" data-close>${icon('x')}</button>
+    </div>
+    <div class="modal-body">
+      <div>
+        <div class="sec-title">Broker MQTT</div>
+        <div class="form-grid">
+          <div class="field"><label for="cfg-mqtt-host">Hôte</label><input type="text" id="cfg-mqtt-host" value="${esc(mqtt.host??'')}"></div>
+          <div class="field"><label for="cfg-mqtt-port">Port</label><input type="number" id="cfg-mqtt-port" min="1" max="65535" value="${esc(mqtt.port??1883)}"></div>
+          <div class="field"><label for="cfg-mqtt-user">Utilisateur</label><input type="text" id="cfg-mqtt-user" value="${esc(mqtt.username??'')}"></div>
+          <div class="field"><label for="cfg-mqtt-pass">Mot de passe</label><input type="password" id="cfg-mqtt-pass" value="${esc(mqtt.password??'')}"></div>
+        </div>
+      </div>
+      <div>
+        <div class="sec-title">Sonnette</div>
+        <div class="form-grid">
+          <div class="field"><label for="cfg-ssh-host">Adresse du carillon</label><input type="text" id="cfg-ssh-host" value="${esc(ssh.host??'')}"></div>
+          <div class="field"><label for="cfg-ssh-port">Port SSH</label><input type="number" id="cfg-ssh-port" min="1" max="65535" value="${esc(ssh.port??22)}"></div>
+          <div class="field"><label for="cfg-ssh-user">Utilisateur SSH</label><input type="text" id="cfg-ssh-user" value="${esc(ssh.username??'ubnt')}"></div>
+          <div class="field"><label for="cfg-recovery">Code de récupération</label><input type="password" id="cfg-recovery" autocomplete="off" placeholder="Laisser vide pour conserver"><span class="hint">UniFi Protect › Settings › System</span></div>
+          <div class="field full"><label for="cfg-method">Méthode d’application</label>
+            <select id="cfg-method">
+              <option value="ipc"${(unifi.apply_method??'ipc')==='ipc'?' selected':''}>IPC (rapide, recommandé)</option>
+              <option value="legacy"${(unifi.apply_method??'')==='legacy'?' selected':''}>Héritage (lent)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="note">Les modifications sont enregistrées dans la configuration mais ne s’appliquent qu’après <strong>redémarrage du conteneur</strong>. Les variables d’environnement définies dans Docker restent prioritaires.</div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close>Annuler</button>
+      <button class="btn btn-primary" id="cfg-save">${icon('check')}Enregistrer</button>
+    </div>
+  `);
+  $('#cfg-save').onclick = async ()=>{
+    const btn = $('#cfg-save'); btn.disabled = true;
+    const updated = JSON.parse(JSON.stringify(cfg));
+    updated.mqtt = updated.mqtt || {};
+    updated.ssh = updated.ssh || {};
+    updated.unifi = updated.unifi || {};
+    updated.mqtt.host = $('#cfg-mqtt-host').value.trim();
+    updated.mqtt.port = parseInt($('#cfg-mqtt-port').value,10) || 1883;
+    updated.mqtt.username = $('#cfg-mqtt-user').value;
+    updated.mqtt.password = $('#cfg-mqtt-pass').value;
+    updated.ssh.host = $('#cfg-ssh-host').value.trim();
+    updated.ssh.port = parseInt($('#cfg-ssh-port').value,10) || 22;
+    updated.ssh.username = $('#cfg-ssh-user').value.trim() || 'ubnt';
+    updated.unifi.apply_method = $('#cfg-method').value;
+    const recovery = $('#cfg-recovery').value;
+    const payload = JSON.parse(JSON.stringify(updated));
+    if(recovery) payload._recovery_code = recovery;
+    try{
+      await api('/api/config', {
+        method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
+      });
+      state.config = updated;
+      closeModal();
+      toast('Réglages enregistrés — redémarrez le conteneur pour les appliquer','success');
+    }catch(e){ toast(humanErr(e),'error'); btn.disabled = false; }
+  };
+}
+
+/* ---------- image tool ---------- */
+let toolImages = [];      // {img, url, name, width, height}
+let toolPreviewTimer = null;
+let toolFrames = [];      // {img, sx, sy, sw, sh}
+let toolDur = 3;
+let toolFit = 'cover';
+let toolBg = '#000000';
+let toolCurrent = 0;
+
+function imageDimensions(file){
+  return new Promise((resolve,reject)=>{
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = ()=>{ const d={width:img.naturalWidth,height:img.naturalHeight}; URL.revokeObjectURL(url); resolve(d); };
+    img.onerror = ()=>{ URL.revokeObjectURL(url); reject(new Error('image')); };
+    img.src = url;
+  });
+}
+function loadImageFile(file){
+  return new Promise((resolve,reject)=>{
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = ()=>{ resolve({img,url,name:file.name,width:img.naturalWidth,height:img.naturalHeight}); };
+    img.onerror = ()=>{ URL.revokeObjectURL(url); reject(new Error('image')); };
+    img.src = url;
+  });
+}
+function slugify(s){
+  let out='';
+  for(const c of s.toLowerCase()){
+    if(/[a-z0-9]/.test(c)) out+=c;
+    else if(!out.endsWith('_')) out+='_';
+  }
+  return out.replace(/^_+|_+$/g,'') || 'image';
+}
+
+function openImageTool(){
+  const p = currentProfile(); if(!p) return;
+  toolImages = [];
+  toolFrames = [];
+  toolDur = Math.min(10, Math.max(0.5, pending.durationMs || 3));
+  toolFit = 'cover';
+  toolBg = '#000000';
+  toolCurrent = 0;
+
+  openModal(`
+    <div class="modal-head">
+      <h3>Préparer une image</h3>
+      <button class="modal-x" data-close>${icon('x')}</button>
+    </div>
+    <div class="modal-body">
+      <div class="tool-grid">
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div class="field">
+            <label>Images source</label>
+            <button class="btn btn-primary" id="it-pick">${icon('upload')}Choisir une ou plusieurs images</button>
+            <input type="file" id="it-files" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
+            <span class="hint" id="it-file-info">Sélectionnez une image (ou plusieurs : une image par frame).</span>
+          </div>
+          <div class="field">
+            <label for="it-fit">Cadrage 240 × 240</label>
+            <select id="it-fit">
+              <option value="cover">Remplir (rogner les bords)</option>
+              <option value="contain">Adapter (ajouter des marges)</option>
+            </select>
+          </div>
+          <div class="field" id="it-frames-field">
+            <label for="it-frames">Nombre de frames</label>
+            <input type="number" id="it-frames" min="1" max="60" value="1">
+            <span class="hint" id="it-frames-hint">Découpe l’image en bande horizontale de N frames.</span>
+          </div>
+          <div class="field" id="it-bg-field" style="display:none">
+            <label for="it-bg">Couleur des marges</label>
+            <input type="color" id="it-bg" value="#000000" style="width:70px;height:38px;background:none;border:none">
+          </div>
+          <div class="field">
+            <div class="slider-head"><label for="it-dur">Durée d’affichage totale</label><span id="it-dur-val">${toolDur.toFixed(1)} s</span></div>
+            <input type="range" id="it-dur" min="0.5" max="10" step="0.1" value="${toolDur}">
+            <span class="hint" id="it-fps"></span>
+          </div>
+        </div>
+        <div class="preview-box">
+          <canvas id="it-preview" width="240" height="240"></canvas>
+          <div class="tool-summary" id="it-summary">Choisissez une image pour voir l’aperçu</div>
+        </div>
+      </div>
+      <div class="note info">Le résultat est une planche PNG 240 × 240 par frame, compatible avec le carillon, envoyée dans le profil « ${esc(p.name)} ».</div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close>Annuler</button>
+      <button class="btn btn-primary" id="it-use" disabled>${icon('check')}Utiliser cette image</button>
+    </div>
+  `, true);
+
+  const filesInput = $('#it-files');
+  $('#it-pick').onclick = ()=>filesInput.click();
+  filesInput.onchange = async ()=>{
+    const files = [...filesInput.files];
+    filesInput.value = '';
+    if(!files.length) return;
+    const oldUrls = toolImages.map(i=>i.url);
+    toolImages = [];
+    oldUrls.forEach(u=>URL.revokeObjectURL(u));
+    try{
+      for(const f of files){
+        toolImages.push(await loadImageFile(f));
+      }
+    }catch(e){
+      toast('Impossible de lire une des images','error');
+    }
+    const framesInput = $('#it-frames');
+    if(toolImages.length === 1){
+      const im = toolImages[0];
+      let auto = 1;
+      if(im.height === 240 && im.width >= 240 && im.width % 240 === 0) auto = im.width/240;
+      framesInput.max = 60;
+      framesInput.disabled = false;
+      framesInput.value = Math.min(60, auto);
+      $('#it-frames-field').style.display = '';
+      $('#it-frames-hint').textContent = 'Découpe l’image en bande horizontale de N frames.';
+      $('#it-file-info').textContent = `${im.name} — ${im.width}×${im.height} px`;
+    } else {
+      framesInput.disabled = true;
+      framesInput.value = toolImages.length;
+      $('#it-frames-field').style.display = 'none';
+      $('#it-file-info').textContent = `${toolImages.length} images sélectionnées (1 frame par image)`;
+    }
+    rebuildToolFrames();
+  };
+  $('#it-frames').oninput = ()=>rebuildToolFrames();
+  $('#it-fit').onchange = (e)=>{
+    toolFit = e.target.value;
+    $('#it-bg-field').style.display = toolFit==='contain' ? '' : 'none';
+    drawToolCurrent();
+  };
+  $('#it-bg').oninput = (e)=>{ toolBg = e.target.value; drawToolCurrent(); };
+  $('#it-dur').oninput = (e)=>{
+    toolDur = parseFloat(e.target.value) || 3;
+    $('#it-dur-val').textContent = toolDur.toFixed(1)+' s';
+    updateToolSummary();
+    startToolPreview();
+  };
+  $('#it-use').onclick = useToolResult;
+}
+
+function rebuildToolFrames(){
+  toolFrames = [];
+  if(!toolImages.length) return;
+  if(toolImages.length > 1){
+    for(const im of toolImages){
+      toolFrames.push({img:im.img, sx:0, sy:0, sw:im.width, sh:im.height});
     }
   } else {
-    sl.innerHTML='<div class="empty">'+icon('music')+'<div>Aucun son dans le dossier</div></div>';
-  }
-}
-async function playSfx(file,volume,btn){
-  btn.disabled=true; const old=btn.innerHTML; btn.innerHTML=icon('play')+'<span class="spin"></span>';
-  try{ await api('api/actions/sfx',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({file,volume})});
-    toast('Son joué sur la sonnette','success');
-  }catch(e){ toast(humanErr(e),'error'); }
-  btn.disabled=false; btn.innerHTML=old;
-}
-
-/* ---------- CONFIG ---------- */
-const CFG_SCHEMA=[
-  {id:'mqtt',title:'Connexion MQTT',icon:'folder',fields:[
-    {key:'host',label:'Hôte du broker',type:'text',def:''},
-    {key:'port',label:'Port',type:'number',def:1883},
-    {key:'username',label:'Identifiant',type:'text',def:''},
-    {key:'password',label:'Mot de passe',type:'password',def:''},
-    {key:'qos',label:'QoS',type:'select',opts:['0','1','2'],def:1},
-    {key:'keepalive',label:'Keepalive (s)',type:'number',def:30},
-    {key:'tls_enabled',label:'TLS activé',type:'toggle',def:0},
-    {key:'clean_session',label:'Session propre',type:'toggle',def:1,adv:true},
-    {key:'retained_online',label:'Statut retenu',type:'toggle',def:1,adv:true},
-    {key:'prefix',label:'Préfixe des topics',type:'text',def:'chrishansentech',adv:true},
-    {key:'instance',label:'Instance',type:'text',def:'default',adv:true},
-  ]},
-  {id:'ssh',title:'Sonnette (SSH)',icon:'folder',fields:[
-    {key:'host',label:'Adresse de la sonnette',type:'text',def:''},
-    {key:'port',label:'Port SSH',type:'number',def:22},
-    {key:'username',label:'Utilisateur',type:'text',def:'ubnt'},
-    {key:'password_env',label:'Variable d’env. mot de passe',type:'text',def:'UNIFI_PROTECT_RECOVERY_CODE'},
-  ]},
-  {id:'unifi',title:'Application (UniFi)',icon:'folder',fields:[
-    {key:'apply_method',label:'Méthode d’application',type:'select',opts:['ipc','legacy'],def:'ipc'},
-  ]},
-];
-function renderConfig(){
-  const cfg=state.config||{};
-  const wrap=$('#config-form'); wrap.innerHTML='';
-  for(const sec of CFG_SCHEMA){
-    const obj=(cfg[sec.id]&&typeof cfg[sec.id]==='object')?cfg[sec.id]:{};
-    const fields=sec.fields.map(f=>{
-      if(f.type==='toggle'){
-        const on=f.def?(obj[f.key]===1||obj[f.key]===true):(obj[f.key]===1||(obj[f.key]===undefined&&f.def)||obj[f.key]===true);
-        return '<div class="row-toggle'+(f.adv?' adv':'-row')+'"><div><div class="lbl">'+esc(f.label)+'</div></div>'+
-          '<button class="switch'+(on?' on':'')+'" data-tgl="'+sec.id+'.'+f.key+'" role="switch"></button></div>';
-      }
-      const cur=obj[f.key]!==undefined?obj[f.key]:f.def;
-      let inner;
-      if(f.type==='select'){
-        inner='<select data-fld="'+sec.id+'.'+f.key+'">'+f.opts.map(o=>'<option value="'+o+'"'+((String(cur)===o)?' selected':'')+'>'+esc(o==='ipc'?'IPC (rapide)':o==='legacy'?'Héritage (lent)':o)+'</option>').join('')+'</select>';
-      }else{
-        inner='<input type="'+f.type+'" data-fld="'+sec.id+'.'+f.key+'" value="'+esc(cur)+'" '+(f.type==='number'?'min="0"':'')+'>';
-      }
-      return '<div class="field"><label>'+esc(f.label)+'</label>'+inner+(f.adv?'<span class="hint">Avancé</span>':'')+'</div>';
-    }).join('');
-    const adv=i=>'';
-    const d=document.createElement('details'); d.className='sec'; 
-    if(sec.id==='mqtt'||sec.id==='ssh') d.open=true;
-    d.innerHTML='<summary><span style="color:var(--accent)">'+icon('folder')+'</span>'+esc(sec.title)+'<span style="font-size:.72rem;color:var(--text-faint);font-weight:600" id="clue-'+sec.id+'"></span><span class="chev">'+icon('chev')+'</span></summary>'+
-      '<div class="inner"><div class="form-grid">'+fields+'</div></div>';
-    wrap.appendChild(d);
-  }
-
-  /* presets */
-  const presets=cfg.presets||[];
-  const pr=document.createElement('details'); pr.className='sec'; pr.open=true;
-  pr.innerHTML='<summary><span style="color:var(--accent)">'+icon('folder')+'</span>Presets (profils raccourcis)<span class="chev">'+icon('chev')+'</span></summary>'+
-    '<div class="inner"><div class="row-list" id="cfg-presets"></div>'+
-    '<button class="btn btn-sm" style="margin-top:10px" id="add-preset">'+icon('plus')+'Ajouter un preset</button></div>';
-  wrap.appendChild(pr);
-  const pw=pr.querySelector('#cfg-presets');
-  if(!presets.length){ pw.innerHTML='<div style="font-size:.82rem;color:var(--text-faint)">Aucun preset — ils évitent de taper un dossier à chaque fois depuis Home Assistant.</div>'; }
-  presets.forEach((p,i)=>pw.appendChild(presetRow(p,i,true)));
-  $('#add-preset').onclick=()=>pw.appendChild(presetRow({name:'',directory:''},presets.length,false));
-
-  /* sfx presets */
-  const sfxc=(cfg.sfx&&typeof cfg.sfx==='object')?cfg.sfx:{};
-  const sfxp=sfxc.presets||[];
-  const sd=document.createElement('details'); sd.className='sec'; sd.open=sfxp.length>0;
-  sd.innerHTML='<summary><span style="color:var(--accent)">'+icon('folder')+'</span>Effets sonores prédéfinis<span class="chev">'+icon('chev')+'</span></summary>'+
-    '<div class="inner"><div class="row-list" id="cfg-sfx"></div>'+
-    '<button class="btn btn-sm" style="margin-top:10px" id="add-sfx">'+icon('plus')+'Ajouter un effet</button></div>';
-  wrap.appendChild(sd);
-  const sw=sd.querySelector('#cfg-sfx');
-  sfxp.forEach((p,i)=>sw.appendChild(sfxRow(p,i,true)));
-
-  /* toggle handlers */
-  wrap.querySelectorAll('[data-tgl]').forEach(b=>b.onclick=()=>b.classList.toggle('on'));
-}
-
-function presetRow(p,i,withDel){
-  const row=document.createElement('div');
-  row.style.cssText='display:flex;gap:10px;align-items:center';
-  row.innerHTML=
-    '<div class="field" style="flex:1"><input type="text" data-pname placeholder="Nom affiché" value="'+esc(p.name)+'"></div>'+
-    '<div class="field" style="flex:1"><input type="text" data-pdir placeholder="dossier" value="'+esc(p.directory)+'"></div>'+
-    (withDel?'<button class="btn btn-sm btn-danger" data-del>'+icon('trash')+'</button>':'');
-  const del=row.querySelector('[data-del]'); if(del) del.onclick=()=>{ row.remove(); const c=document.querySelector('#cfg-presets'); if(!c.children.length) c.innerHTML='<div style="font-size:.82rem;color:var(--text-faint)">Aucun preset.</div>'; };
-  return row;
-}
-function sfxRow(p,i,withDel){
-  const row=document.createElement('div');
-  row.style.cssText='display:flex;gap:10px;align-items:center';
-  row.innerHTML=
-    '<div class="field" style="flex:1.2"><input type="text" data-sname placeholder="Nom" value="'+esc(p.name)+'"></div>'+
-    '<div class="field" style="flex:1.4"><input type="text" data-sfile placeholder="fichier.ogg" value="'+esc(p.file)+'"></div>'+
-    '<div class="field" style="flex:.6"><input type="number" data-svol placeholder="100" min="0" max="100" value="'+(p.volume||'')+'"></div>'+
-    (withDel?'<button class="btn btn-sm btn-danger" data-del>'+icon('trash')+'</button>':'');
-  const del=row.querySelector('[data-del]'); if(del) del.onclick=()=>{ row.remove(); const c=document.querySelector('#cfg-sfx'); if(!c.children.length) c.innerHTML='<div style="font-size:.82rem;color:var(--text-faint)">Aucun effet.</div>'; };
-  return row;
-}
-
-function collectConfig(){
-  const cfg=JSON.parse(JSON.stringify(state.config||{}));
-  for(const sec of CFG_SCHEMA){
-    if(typeof cfg[sec.id]!=='object'||cfg[sec.id]===null) cfg[sec.id]={};
-    for(const f of sec.fields){
-      const el=document.querySelector('[data-fld="'+sec.id+'.'+f.key+'"], [data-tgl="'+sec.id+'.'+f.key+'"]');
-      if(!el) continue;
-      let val;
-      if(f.type==='toggle') val=el.classList.contains('on')?1:0;
-      else if(f.type==='number'){ val=parseInt(el.value,10); if(Number.isNaN(val)) val=f.def; }
-      else if(f.type==='select'){ val=el.value; const n=Number(val); if(val.trim()!=='' && Number.isFinite(n) && String(n)===val.trim()) val=n; }
-      else val=el.value;
-      cfg[sec.id][f.key]=val;
+    const im = toolImages[0];
+    let n = parseInt($('#it-frames').value,10);
+    if(!Number.isFinite(n) || n < 1) n = 1;
+    n = Math.min(60, n);
+    $('#it-frames').value = n;
+    const sw = im.width / n;
+    for(let i=0;i<n;i++){
+      toolFrames.push({img:im.img, sx:i*sw, sy:0, sw, sh:im.height});
     }
   }
-  /* presets */
-  const pRows=[...document.querySelectorAll('#cfg-presets .row-toggle, #cfg-presets > div')].filter(r=>r.querySelector('[data-pname]'));
-  cfg.presets=pRows.map(r=>({name:r.querySelector('[data-pname]').value.trim(),directory:r.querySelector('[data-pdir]').value.trim()})).filter(p=>p.name&&p.directory);
-  /* sfx presets */
-  if(typeof cfg.sfx!=='object'||cfg.sfx===null) cfg.sfx={};
-  const sRows=[...document.querySelectorAll('#cfg-sfx > div')].filter(r=>r.querySelector('[data-sname]'));
-  cfg.sfx.presets=sRows.map(r=>({name:r.querySelector('[data-sname]').value.trim(),file:r.querySelector('[data-sfile]').value.trim(),volume:parseInt(r.querySelector('[data-svol]').value,10)||0})).filter(p=>p.name&&p.file);
-  return cfg;
-}
-async function saveConfig(cfg){
-  await api('api/config',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(cfg)});
-  state = await api('api/bootstrap'); // re-read fresh state
-  render();
+  toolCurrent = 0;
+  $('#it-use').disabled = !toolFrames.length;
+  $('#it-frames').max = toolImages.length > 1 ? toolImages.length : 60;
+  updateToolSummary();
+  startToolPreview();
 }
 
-/* ---------- boot & render ---------- */
-function render(){
-  renderHome();
-  const instance=state.app.instanceHuman;
-  $('#chip-label').textContent=instance;
-  $('#brand-inst').textContent='Sonnette '+(state.app.instance==='default'?'':state.app.instance);
-  $('#side-ver').textContent='v'+state.app.version;
-  renderConfig();
-  if($('#view-sounds').className.includes('active')) renderSounds();
+function drawFrameTo(ctx, frame, dx, dy, size){
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(dx, dy, size, size);
+  ctx.clip();
+  if(toolFit === 'contain'){
+    ctx.fillStyle = toolBg;
+    ctx.fillRect(dx, dy, size, size);
+    const scale = Math.min(size/frame.sw, size/frame.sh);
+    const dw = frame.sw*scale, dh = frame.sh*scale;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(frame.img, frame.sx, frame.sy, frame.sw, frame.sh, dx+(size-dw)/2, dy+(size-dh)/2, dw, dh);
+  } else {
+    ctx.clearRect(dx, dy, size, size);
+    const scale = Math.max(size/frame.sw, size/frame.sh);
+    const dw = frame.sw*scale, dh = frame.sh*scale;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(frame.img, frame.sx, frame.sy, frame.sw, frame.sh, dx+(size-dw)/2, dy+(size-dh)/2, dw, dh);
+  }
+  ctx.restore();
 }
-async function boot(){
+function drawToolFrameTo(canvas, frame, dx, dy, size){
+  drawFrameTo(canvas.getContext('2d'), frame, dx, dy, size);
+}
+function drawToolCurrent(){
+  if(!toolFrames.length) return;
+  const c = $('#it-preview'); if(!c) return;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0,0,240,240);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0,0,240,240);
+  drawFrameTo(ctx, toolFrames[toolCurrent % toolFrames.length], 0, 0, 240);
+}
+function updateToolSummary(){
+  const n = toolFrames.length;
+  if(!n){ $('#it-summary').textContent = 'Choisissez une image pour voir l’aperçu'; $('#it-fps').textContent=''; return; }
+  $('#it-summary').textContent = `${n} frame${n>1?'s':''} · ${toolDur.toFixed(1)} s · ${(n/toolDur).toFixed(1)} images/s`;
+  $('#it-fps').textContent = `${(n/toolDur).toFixed(1)} images/seconde`;
+}
+function startToolPreview(){
+  if(toolPreviewTimer) clearInterval(toolPreviewTimer);
+  if(!toolFrames.length){
+    const c=$('#it-preview');
+    if(c){ const ctx=c.getContext('2d'); ctx.fillStyle='#000'; ctx.fillRect(0,0,240,240); }
+    return;
+  }
+  toolCurrent = 0;
+  drawToolCurrent();
+  const frameMs = Math.max(30, (toolDur*1000)/toolFrames.length);
+  toolPreviewTimer = setInterval(()=>{
+    if(!$('#it-preview')){ clearInterval(toolPreviewTimer); toolPreviewTimer=null; return; }
+    toolCurrent = (toolCurrent+1) % toolFrames.length;
+    drawToolCurrent();
+  }, frameMs);
+}
+
+async function useToolResult(){
+  if(!toolFrames.length || !currentProfile()) return;
+  const btn = $('#it-use'); btn.disabled = true;
+  const old = btn.innerHTML; btn.innerHTML = '<span class="spin"></span><span>Préparation…</span>';
   try{
-    state=await api('api/bootstrap');
-    $('.boot').classList.add('hide');
+    const n = toolFrames.length;
+    const canvas = document.createElement('canvas');
+    canvas.width = 240 * n;
+    canvas.height = 240;
+    const ctx = canvas.getContext('2d');
+    for(let i=0;i<n;i++){
+      drawFrameTo(ctx, toolFrames[i], i*240, 0, 240);
+    }
+    const blob = await new Promise((resolve)=>canvas.toBlob(resolve,'image/png'));
+    if(!blob){ throw new Error('Génération du PNG impossible'); }
+    if(blob.size > 1048576){
+      throw new Error('Image trop lourde ('+(blob.size/1024|0)+' Ko). Réduisez le nombre de frames.');
+    }
+    const base = slugify((toolImages[0].name || 'image').replace(/\.[^.]+$/,''));
+    const fname = base + '.png';
+    const durationMs = Math.max(100, Math.round(toolDur*1000));
+    const fd = new FormData();
+    fd.append('kind','image');
+    fd.append('file', new File([blob], fname, {type:'image/png'}));
+    await api(`/api/profiles/${enc(selectedName)}/upload`, {method:'POST', body:fd});
+    const updated = await api(`/api/profiles/${enc(selectedName)}/metadata`, {
+      method:'PUT', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ welcome: { enabled:true, loop:true, count:n, durationMs } })
+    });
+    replaceProfile(updated);
+    bumpRev(selectedName);
+    pending.count = n; pending.durationMs = toolDur; pending.loop = true; pending.welcomeEnabled = true;
+    dirty = true;
+    closeModal();
     render();
-    loadSyncStatus();
+    toast(`Image prête (${n} frame${n>1?'s':''}) — pensez à synchroniser`,'success');
   }catch(e){
-    $('.boot').classList.add('hide');
-    $('#page-title').textContent='Connexion impossible';
-    $('#page-sub').textContent=e.message;
+    toast(humanErr(e),'error');
+    btn.disabled = false; btn.innerHTML = old;
   }
 }
-$('#save-config-btn').onclick=async()=>{
-  const btn=$('#save-config-btn'); btn.disabled=true; const old=btn.innerHTML; btn.innerHTML=icon('check')+'<span class="spin"></span>';
-  try{ await saveConfig(collectConfig()); toast('Configuration enregistrée — redémarrez le conteneur pour l’appliquer','success'); }
-  catch(e){ toast(humanErr(e),'error'); btn.disabled=false; btn.innerHTML=old; }
+
+/* ---------- boot & wiring ---------- */
+$('#btn-new').onclick = createProfileDialog;
+$('#btn-del').onclick = deleteProfileDialog;
+$('#btn-settings').onclick = openSettings;
+$('#btn-save').onclick = onSave;
+$('#btn-sync').onclick = onSync;
+$('#profile-select').onchange = (e)=>{
+  const name = e.target.value;
+  if(name) selectProfile(name);
 };
+
+async function boot(){
+  try{
+    state = await api('/api/bootstrap');
+    sync.supported = state.app.applyMethod === 'ipc';
+    $('#boot').classList.add('hide');
+    const names = state.profiles.map(p=>p.name);
+    let stored = null;
+    try{ stored = localStorage.getItem('doorbell.profile'); }catch(e){}
+    const last = state.status && state.status.profileName;
+    if(stored && names.includes(stored)) selectedName = stored;
+    else if(last && names.includes(last)) selectedName = last;
+    else selectedName = names[0] || null;
+    const p = currentProfile();
+    if(p) initPending(p);
+    render();
+    if(state.app.applyMethod === 'ipc') refreshSync();
+  }catch(e){
+    $('#boot').classList.add('hide');
+    $('#cards').innerHTML = `<div class="empty-state" style="grid-column:1/-1">${icon('alert')}<div style="color:var(--text);font-weight:700">Connexion impossible</div><div>${esc(e.message)}</div></div>`;
+  }
+}
 boot();
 </script>
 </body>
