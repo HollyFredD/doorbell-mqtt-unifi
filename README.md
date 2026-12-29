@@ -23,6 +23,8 @@ No cloud, no polling, no agent on the doorbell.
 
 ![Image preparation tool](docs/images/image-tool.png)
 
+![Sound preparation tool](docs/images/sound-tool.png)
+
 ## How it works
 
 ```

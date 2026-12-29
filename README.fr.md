@@ -23,6 +23,8 @@ Pas de cloud, pas de polling, pas d’agent sur la sonnette.
 
 ![Outil de préparation d’image](docs/images/image-tool-fr.png)
 
+![Outil de préparation audio](docs/images/sound-tool-fr.png)
+
 ## Principe
 
 ```
