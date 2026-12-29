@@ -1090,6 +1090,7 @@ function openImageTool(){
 
     if(toolImages.length === 1){
       const im = toolImages[0];
+      $('#it-frames-label').textContent = 'Nombre de frames';
       const compatible = im.height === 240 && im.width >= 240 && im.width % 240 === 0;
       const autoFrames = compatible ? im.width/240 : 1;
       $('#it-file-info').textContent = `${im.name} — ${im.width}×${im.height} px`;
