@@ -138,10 +138,10 @@ pub fn global_ring_volume(ctx: &Ctx) -> i32 {
         let dir = resolve_profile_dir(ctx, &last.profile_name)
             .map(|(_, d)| d)
             .filter(|d| utils::directory_exists(d));
-        if let Some(dir) = dir {
-            if let Some(p) = profile::load_from_dir(&dir) {
-                return p.ring_button.volume.clamp(0, 100);
-            }
+        if let Some(dir) = dir
+            && let Some(p) = profile::load_from_dir(&dir)
+        {
+            return p.ring_button.volume.clamp(0, 100);
         }
     }
     100
@@ -171,11 +171,9 @@ pub fn set_profile(ctx: &Ctx, payload: &str) {
         }
     };
 
-    if ok {
-        if let Some((dir_name, _)) = resolve_profile_dir(ctx, payload) {
-            ctx.ha.set_profile_selected(&dir_name);
-            ctx.ha.set_last_applied_profile(&dir_name);
-        }
+    if ok && let Some((dir_name, _)) = resolve_profile_dir(ctx, payload) {
+        ctx.ha.set_profile_selected(&dir_name);
+        ctx.ha.set_last_applied_profile(&dir_name);
     }
 
     ctx.ha.set_state("idle");
@@ -202,22 +200,21 @@ pub fn set_ring_volume(ctx: &Ctx, payload: &str) {
 
     ctx.ha.set_ring_volume_state(volume);
 
-    if let Ok(last) = state::load(&ctx.state_dir) {
-        if let Some((dir_name, dir)) = resolve_profile_dir(ctx, &last.profile_name) {
-            if utils::directory_exists(&dir) {
-                ctx.ha.set_state("uploading");
-                if apply_profile(
-                    ctx,
-                    &dir,
-                    &format!("Error loading profile.json for '{dir_name}'"),
-                    &dir_name,
-                ) {
-                    ctx.ha.set_last_applied_profile(&dir_name);
-                    ctx.ha.set_profile_selected(&dir_name);
-                }
-                ctx.ha.set_state("idle");
-            }
+    if let Ok(last) = state::load(&ctx.state_dir)
+        && let Some((dir_name, dir)) = resolve_profile_dir(ctx, &last.profile_name)
+        && utils::directory_exists(&dir)
+    {
+        ctx.ha.set_state("uploading");
+        if apply_profile(
+            ctx,
+            &dir,
+            &format!("Error loading profile.json for '{dir_name}'"),
+            &dir_name,
+        ) {
+            ctx.ha.set_last_applied_profile(&dir_name);
+            ctx.ha.set_profile_selected(&dir_name);
         }
+        ctx.ha.set_state("idle");
     }
 }
 

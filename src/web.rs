@@ -153,10 +153,10 @@ fn list_files(dir: &Path) -> Vec<String> {
     let mut out = Vec::new();
     if let Ok(entries) = std::fs::read_dir(dir) {
         for entry in entries.flatten() {
-            if entry.path().is_file() {
-                if let Ok(name) = entry.file_name().into_string() {
-                    out.push(name);
-                }
+            if entry.path().is_file()
+                && let Ok(name) = entry.file_name().into_string()
+            {
+                out.push(name);
             }
         }
     }
@@ -649,14 +649,14 @@ async fn rename_profile(
         }
 
         let state_path = utils::build_path(&st.ctx.state_dir, "last_applied.json");
-        if let Some(mut root) = utils::read_json_file(&state_path) {
-            if root.get("profileName").and_then(Value::as_str) == Some(name.as_str()) {
-                if let Some(obj) = root.as_object_mut() {
-                    obj.insert("profileName".to_string(), json!(new_dir.clone()));
-                }
-                if let Ok(text) = serde_json::to_string_pretty(&root) {
-                    let _ = std::fs::write(&state_path, text);
-                }
+        if let Some(mut root) = utils::read_json_file(&state_path)
+            && root.get("profileName").and_then(Value::as_str) == Some(name.as_str())
+        {
+            if let Some(obj) = root.as_object_mut() {
+                obj.insert("profileName".to_string(), json!(new_dir.clone()));
+            }
+            if let Ok(text) = serde_json::to_string_pretty(&root) {
+                let _ = std::fs::write(&state_path, text);
             }
         }
     }
@@ -688,25 +688,23 @@ async fn export_profile(State(st): State<WebState>, AxPath(name): AxPath<String>
     let mut assets: Vec<Value> = Vec::new();
     if !p.welcome.file.is_empty()
         && utils::is_valid_filename(&p.welcome.file, utils::FileClass::Animation).is_ok()
+        && let Ok(bytes) = std::fs::read(utils::build_path(&dir, &p.welcome.file))
     {
-        if let Ok(bytes) = std::fs::read(utils::build_path(&dir, &p.welcome.file)) {
-            assets.push(json!({
-                "file": p.welcome.file,
-                "kind": "image",
-                "data": b64_encode(&bytes),
-            }));
-        }
+        assets.push(json!({
+            "file": p.welcome.file,
+            "kind": "image",
+            "data": b64_encode(&bytes),
+        }));
     }
     if !p.ring_button.file.is_empty()
         && utils::is_valid_filename(&p.ring_button.file, utils::FileClass::Sound).is_ok()
+        && let Ok(bytes) = std::fs::read(utils::build_path(&dir, &p.ring_button.file))
     {
-        if let Ok(bytes) = std::fs::read(utils::build_path(&dir, &p.ring_button.file)) {
-            assets.push(json!({
-                "file": p.ring_button.file,
-                "kind": "sound",
-                "data": b64_encode(&bytes),
-            }));
-        }
+        assets.push(json!({
+            "file": p.ring_button.file,
+            "kind": "sound",
+            "data": b64_encode(&bytes),
+        }));
     }
 
     json_ok(json!({
