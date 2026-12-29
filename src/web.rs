@@ -42,6 +42,20 @@ fn json_ok(v: Value) -> Response {
 }
 
 fn web_err_key(msg: &str) -> Option<&'static str> {
+    if msg.starts_with("Clé API Freesound non configurée") {
+        return Some("web.err.freesoundNoKey");
+    }
+    if msg.starts_with("Erreur API Freesound")
+        || msg.starts_with("Impossible de contacter Freesound")
+    {
+        return Some("web.err.freesoundApi");
+    }
+    if msg.starts_with("Identifiant son invalide") {
+        return Some("web.err.freesoundId");
+    }
+    if msg.starts_with("Réponse Freesound invalide") || msg.starts_with("Son trop volumineux") {
+        return Some("web.err.freesoundMedia");
+    }
     if msg.starts_with("Clé API Giphy non configurée") {
         return Some("web.err.giphyNoKey");
     }
@@ -421,6 +435,7 @@ async fn bootstrap(State(st): State<WebState>) -> Response {
         "profiles": list_profiles(&st.profiles_dir),
         "ringVolume": command::global_ring_volume(ctx),
         "giphyEnabled": giphy_api_key(&st.config_path).is_some(),
+        "freesoundEnabled": freesound_api_key(&st.config_path).is_some(),
     }))
 }
 
@@ -512,9 +527,23 @@ async fn update_config(State(st): State<WebState>, Json(mut body): Json<Value>) 
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(String::from);
+    let freesound_key = body
+        .get("_freesound_api_key")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(String::from);
+    let freesound_client_id = body
+        .get("_freesound_client_id")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(String::from);
     if let Some(obj) = body.as_object_mut() {
         obj.remove("_recovery_code");
         obj.remove("_giphy_api_key");
+        obj.remove("_freesound_api_key");
+        obj.remove("_freesound_client_id");
         obj.remove("presets");
         obj.remove("sfx");
     }
@@ -546,6 +575,22 @@ async fn update_config(State(st): State<WebState>, Json(mut body): Json<Value>) 
     }
     if let Some(key) = giphy_key {
         if let Err(e) = write_secret(&st.config_path, "GIPHY_API_KEY", &key) {
+            return json_err(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Configuration enregistrée mais {e}"),
+            );
+        }
+    }
+    if let Some(key) = freesound_key {
+        if let Err(e) = write_secret(&st.config_path, "FREESOUND_API_KEY", &key) {
+            return json_err(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Configuration enregistrée mais {e}"),
+            );
+        }
+    }
+    if let Some(cid) = freesound_client_id {
+        if let Err(e) = write_secret(&st.config_path, "FREESOUND_CLIENT_ID", &cid) {
             return json_err(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 format!("Configuration enregistrée mais {e}"),
@@ -1283,6 +1328,201 @@ async fn sync_status(State(st): State<WebState>) -> Response {
     }
 }
 
+// ---- Freesound sound library ----
+
+const FREESOUND_MAX_BYTES: usize = 10 * 1024 * 1024;
+
+fn freesound_api_key(config_path: &Path) -> Option<String> {
+    std::env::var("FREESOUND_API_KEY")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .or_else(|| read_secret_file(config_path, "FREESOUND_API_KEY"))
+}
+
+fn parse_freesound_results(body: &Value) -> Vec<Value> {
+    let Some(items) = body.get("results").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    items
+        .iter()
+        .filter_map(|snd| {
+            let id = snd.get("id").and_then(Value::as_i64)?;
+            let name = snd.get("name").and_then(Value::as_str).unwrap_or("");
+            let duration = snd.get("duration").and_then(Value::as_f64).unwrap_or(0.0);
+            let username = snd.get("username").and_then(Value::as_str).unwrap_or("");
+            let license = snd.get("license").and_then(Value::as_str).unwrap_or("");
+            let preview = snd
+                .get("previews")
+                .and_then(|p| p.get("preview-hq-ogg"))
+                .and_then(Value::as_str)
+                .filter(|u| !u.is_empty())?;
+            let license_short = if license.contains("publicdomain/zero") {
+                "CC0"
+            } else if license.contains("by/") {
+                "CC-BY"
+            } else if license.contains("by-nc") {
+                "CC-BY-NC"
+            } else {
+                license
+            };
+            Some(json!({
+                "id": id,
+                "name": name,
+                "duration": duration,
+                "username": username,
+                "license": license_short,
+                "preview": preview,
+            }))
+        })
+        .collect()
+}
+
+async fn freesound_search(
+    State(st): State<WebState>,
+    Query(params): Query<HashMap<String, String>>,
+) -> Response {
+    let Some(key) = freesound_api_key(&st.config_path) else {
+        return json_err(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Clé API Freesound non configurée",
+        );
+    };
+    let query = params.get("q").map(|s| s.trim()).unwrap_or("").to_string();
+    if query.is_empty() {
+        return json_ok(json!({ "provider": "freesound", "results": [] }));
+    }
+    let cc0 = params.get("cc0").map(|v| v != "0").unwrap_or(true);
+    let filter = if cc0 {
+        "license:\"Creative Commons 0\" duration:[0.1 TO 20]"
+    } else {
+        "duration:[0.1 TO 20]"
+    };
+    let mut url = reqwest::Url::parse("https://freesound.org/apiv2/search/text/")
+        .expect("static freesound search url");
+    url.query_pairs_mut()
+        .append_pair("query", &query)
+        .append_pair("token", &key)
+        .append_pair("fields", "id,name,duration,username,license,previews")
+        .append_pair("page_size", "24")
+        .append_pair("sort", "score")
+        .append_pair("filter", filter);
+
+    let client = giphy_client();
+    let resp = match client.get(url).send().await {
+        Ok(r) => r,
+        Err(_) => {
+            return json_err(StatusCode::BAD_GATEWAY, "Impossible de contacter Freesound");
+        }
+    };
+    if !resp.status().is_success() {
+        return json_err(StatusCode::BAD_GATEWAY, "Erreur API Freesound");
+    }
+    let body: Value = match resp.json().await {
+        Ok(v) => v,
+        Err(_) => return json_err(StatusCode::BAD_GATEWAY, "Réponse Freesound invalide"),
+    };
+    let results = parse_freesound_results(&body);
+    json_ok(json!({ "provider": "freesound", "results": results }))
+}
+
+async fn freesound_download(State(st): State<WebState>, AxPath(id): AxPath<String>) -> Response {
+    if id.is_empty() || id.len() > 12 || !id.chars().all(|c| c.is_ascii_digit()) {
+        return json_err(StatusCode::BAD_REQUEST, "Identifiant son invalide");
+    }
+    let Some(key) = freesound_api_key(&st.config_path) else {
+        return json_err(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Clé API Freesound non configurée",
+        );
+    };
+    let mut api_url = reqwest::Url::parse(&format!("https://freesound.org/apiv2/sounds/{id}/"))
+        .expect("valid freesound sound url");
+    api_url
+        .query_pairs_mut()
+        .append_pair("token", &key)
+        .append_pair("fields", "id,name,previews");
+
+    let client = giphy_client();
+    let resp = match client.get(api_url).send().await {
+        Ok(r) => r,
+        Err(_) => {
+            return json_err(StatusCode::BAD_GATEWAY, "Impossible de contacter Freesound");
+        }
+    };
+    if !resp.status().is_success() {
+        return json_err(StatusCode::BAD_GATEWAY, "Erreur API Freesound");
+    }
+    let body: Value = match resp.json().await {
+        Ok(v) => v,
+        Err(_) => return json_err(StatusCode::BAD_GATEWAY, "Réponse Freesound invalide"),
+    };
+    let previews = match body.get("previews") {
+        Some(p) => p,
+        None => return json_err(StatusCode::BAD_GATEWAY, "Réponse Freesound invalide"),
+    };
+    let Some(media_url) = previews
+        .get("preview-hq-ogg")
+        .and_then(Value::as_str)
+        .filter(|u| !u.is_empty())
+        .or_else(|| {
+            previews
+                .get("preview-hq-mp3")
+                .and_then(Value::as_str)
+                .filter(|u| !u.is_empty())
+        })
+    else {
+        return json_err(StatusCode::BAD_GATEWAY, "Réponse Freesound invalide");
+    };
+    let parsed_host = media_url
+        .strip_prefix("https://")
+        .and_then(|rest| rest.split('/').next())
+        .unwrap_or("");
+    if parsed_host != "freesound.org" && !parsed_host.ends_with(".freesound.org") {
+        return json_err(StatusCode::BAD_GATEWAY, "Réponse Freesound invalide");
+    }
+    let media = match client.get(media_url).send().await {
+        Ok(r) => r,
+        Err(_) => {
+            return json_err(StatusCode::BAD_GATEWAY, "Impossible de contacter Freesound");
+        }
+    };
+    if !media.status().is_success() {
+        return json_err(StatusCode::BAD_GATEWAY, "Erreur API Freesound");
+    }
+    if let Some(len) = media.content_length() {
+        if len > FREESOUND_MAX_BYTES as u64 {
+            return json_err(StatusCode::PAYLOAD_TOO_LARGE, "Son trop volumineux");
+        }
+    }
+    let bytes = match media.bytes().await {
+        Ok(b) => b,
+        Err(_) => return json_err(StatusCode::BAD_GATEWAY, "Erreur API Freesound"),
+    };
+    if bytes.len() > FREESOUND_MAX_BYTES {
+        return json_err(StatusCode::PAYLOAD_TOO_LARGE, "Son trop volumineux");
+    }
+    if bytes.len() < 4 {
+        return json_err(StatusCode::BAD_GATEWAY, "Réponse Freesound invalide");
+    }
+    let mime = if bytes.starts_with(b"OggS") {
+        "audio/ogg"
+    } else if bytes.starts_with(b"ID3") || (bytes[0] == 0xFF && (bytes[1] & 0xE0) == 0xE0) {
+        "audio/mpeg"
+    } else if bytes.starts_with(b"RIFF") {
+        "audio/wav"
+    } else {
+        return json_err(StatusCode::BAD_GATEWAY, "Réponse Freesound invalide");
+    };
+
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, mime)
+        .header(header::CACHE_CONTROL, "private, max-age=3600")
+        .body(Body::from(bytes.to_vec()))
+        .unwrap()
+}
+
 // ---- Giphy GIF library ----
 
 const GIPHY_MAX_BYTES: usize = 15 * 1024 * 1024;
@@ -1561,6 +1801,8 @@ fn build_router(ctx: Arc<Ctx>, config_path: PathBuf, profiles_dir: PathBuf) -> R
         .route("/api/sync/status", get(sync_status))
         .route("/api/gifs/search", get(giphy_search))
         .route("/api/gifs/{id}/download", get(giphy_download))
+        .route("/api/fsounds/search", get(freesound_search))
+        .route("/api/fsounds/{id}/download", get(freesound_download))
         .with_state(state)
         .layer(DefaultBodyLimit::max(12 * 1024 * 1024))
 }
@@ -1690,6 +1932,41 @@ mod tests {
         assert_eq!(results[0]["preview"], "https://media.giphy.com/thumb.gif");
         assert_eq!(results[0]["width"], 480);
         assert_eq!(results[0]["height"], 270);
+    }
+
+    #[test]
+    fn parses_freesound_results() {
+        let body = json!({
+            "results": [{
+                "id": 461168,
+                "name": "Glazed Bell.wav",
+                "duration": 2.5,
+                "username": "alice",
+                "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+                "previews": {"preview-hq-ogg": "https://cdn.freesound.org/p.ogg"}
+            }, {
+                "id": 2,
+                "name": "No preview",
+                "duration": 1.0,
+                "username": "bob",
+                "license": "https://creativecommons.org/licenses/by/4.0/",
+                "previews": {}
+            }]
+        });
+        let results = parse_freesound_results(&body);
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0]["id"], 461168);
+        assert_eq!(results[0]["license"], "CC0");
+        assert_eq!(results[0]["preview"], "https://cdn.freesound.org/p.ogg");
+    }
+
+    #[tokio::test]
+    async fn freesound_search_requires_api_key() {
+        let (app, base) = test_app();
+        let (status, err) = send(&app, "GET", "/api/fsounds/search?q=bell", None).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(err["key"], "web.err.freesoundNoKey");
+        let _ = std::fs::remove_dir_all(base);
     }
 
     #[tokio::test]

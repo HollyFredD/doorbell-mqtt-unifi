@@ -274,6 +274,28 @@ const TR = {
   "web.err.giphyApi": ["Erreur de communication avec Giphy","Giphy communication error","Kommunikationsfehler mit Giphy","Communicatiefout met Giphy","Giphyとの通信エラー"],
   "web.err.giphyId": ["Identifiant GIF invalide","Invalid GIF id","Ungültige GIF-ID","Ongeldige GIF-id","無効なGIF IDです"],
   "web.err.giphyMedia": ["GIF Giphy invalide ou trop volumineux","Invalid or too large Giphy GIF","Ungültiges oder zu großes Giphy-GIF","Ongeldige of te grote Giphy GIF","Giphy GIFが無効または大きすぎます"],
+  "soundbank.button": ["Banque de sons","Sound library","Sound-Bibliothek","Geluidbibliotheek","サウンドライブラリ"],
+  "soundbank.placeholder": ["Rechercher un son (ex. cloche, carillon…)","Search sounds (e.g. bell, chime…)","Son suchen (z. B. Glocke, Glockenspiel…)","Geluid zoeken (bijv. bel, klokkenspel…)","サウンドを検索（例：ベル、チャイム…）"],
+  "soundbank.search": ["Rechercher","Search","Suchen","Zoeken","検索"],
+  "soundbank.cc0": ["CC0 uniquement","CC0 only","Nur CC0","Alleen CC0","CC0のみ"],
+  "soundbank.attribution": ["Sons fournis par Freesound","Sounds provided by Freesound","Sounds von Freesound","Geluiden van Freesound","Freesoundのサウンド"],
+  "soundbank.noKey": ["Clé API Freesound non configurée (⚙ Réglages)","Freesound API key not configured (⚙ Settings)","Freesound-API-Schlüssel nicht konfiguriert (⚙ Einstellungen)","Freesound API-sleutel niet ingesteld (⚙ Instellingen)","Freesound APIキーが未設定です（⚙ 設定）"],
+  "soundbank.emptyQuery": ["Saisissez une recherche","Enter a search query","Geben Sie einen Suchbegriff ein","Voer een zoekterm in","検索語を入力してください"],
+  "soundbank.loading": ["Recherche…","Searching…","Suche…","Zoeken…","検索中…"],
+  "soundbank.noResults": ["Aucun son trouvé","No sound found","Kein Sound gefunden","Geen geluid gevonden","サウンドが見つかりません"],
+  "soundbank.downloading": ["Téléchargement du son…","Downloading sound…","Sound wird heruntergeladen…","Geluid downloaden…","サウンドをダウンロード中…"],
+  "soundbank.use": ["Utiliser","Use","Verwenden","Gebruiken","使用"],
+  "soundbank.preview": ["Écouter","Listen","Anhören","Beluisteren","試聴"],
+  "soundbank.stop": ["Arrêter","Stop","Stopp","Stoppen","停止"],
+  "soundbank.error": ["Erreur lors de la recherche de sons","Sound search failed","Sound-Suche fehlgeschlagen","Geluid zoeken mislukt","サウンド検索に失敗しました"],
+  "soundbank.meta": ["{user} · {dur} s · {license}","{user} · {dur} s · {license}","{user} · {dur} s · {license}","{user} · {dur} s · {license}","{user} · {dur} 秒 · {license}"],
+  "settings.freesoundKey": ["Clé API Freesound","Freesound API key","Freesound-API-Schlüssel","Freesound API-sleutel","Freesound APIキー"],
+  "settings.freesoundClientId": ["Client ID Freesound","Freesound client ID","Freesound-Client-ID","Freesound client-ID","FreesoundクライアントID"],
+  "settings.freesoundHint": ["Requis pour la banque de sons (freesound.org/apiv2/apply)","Required for the sound library (freesound.org/apiv2/apply)","Erforderlich für die Sound-Bibliothek (freesound.org/apiv2/apply)","Vereist voor de geluidbibliotheek (freesound.org/apiv2/apply)","サウンドライブラリに必要（freesound.org/apiv2/apply）"],
+  "web.err.freesoundNoKey": ["Clé API Freesound non configurée","Freesound API key not configured","Freesound-API-Schlüssel nicht konfiguriert","Freesound API-sleutel niet ingesteld","Freesound APIキーが未設定です"],
+  "web.err.freesoundApi": ["Erreur de communication avec Freesound","Freesound communication error","Kommunikationsfehler mit Freesound","Communicatiefout met Freesound","Freesoundとの通信エラー"],
+  "web.err.freesoundId": ["Identifiant son invalide","Invalid sound id","Ungültige Sound-ID","Ongeldige geluid-id","無効なサウンドIDです"],
+  "web.err.freesoundMedia": ["Son Freesound invalide ou trop volumineux","Invalid or too large Freesound sound","Ungültiger oder zu großer Freesound-Sound","Ongeldig of te groot Freesound-geluid","Freesoundのサウンドが無効または大きすぎます"],
   "err.http": ["Erreur HTTP","HTTP error","HTTP-Fehler","HTTP-fout","HTTPエラー"],
   "sound.prepare": ["Préparer un son","Prepare a sound","Ton vorbereiten","Geluid voorbereiden","音声を準備"],
   "tool.s.title": ["Préparer un son","Prepare a sound","Ton vorbereiten","Geluid voorbereiden","音声を準備"],
@@ -440,6 +462,7 @@ function closeModal(){
   toolOut = {frames:[], blob:null, size:0, trimmed:0, sourceCount:0};
   soundToolGen++;
   if(soundToolUrl){ URL.revokeObjectURL(soundToolUrl); soundToolUrl = null; }
+  if(soundBankAudio){ try{ soundBankAudio.pause(); }catch(e){} soundBankAudio = null; }
   soundToolBuffer = null;
   soundToolOut = null;
 }
@@ -1165,6 +1188,13 @@ function openSettings(){
           <span class="hint">${esc(t('settings.giphyHint'))}</span>
         </div>
       </div>
+      <div>
+        <div class="sec-title">FREESOUND</div>
+        <div class="form-grid">
+          <div class="field"><label for="cfg-freesound-client">${esc(t('settings.freesoundClientId'))}</label><input type="text" id="cfg-freesound-client" autocomplete="off" placeholder="${esc(t('settings.recoveryPlaceholder'))}"></div>
+          <div class="field"><label for="cfg-freesound-key">${esc(t('settings.freesoundKey'))}</label><input type="password" id="cfg-freesound-key" autocomplete="off" placeholder="${esc(t('settings.recoveryPlaceholder'))}"><span class="hint">${esc(t('settings.freesoundHint'))}</span></div>
+        </div>
+      </div>
       <div class="note">${t('settings.note')}</div>
     </div>
     <div class="modal-foot">
@@ -1188,15 +1218,20 @@ function openSettings(){
     updated.unifi.apply_method = $('#cfg-method').value;
     const recovery = $('#cfg-recovery').value;
     const giphyKey = $('#cfg-giphy-key').value.trim();
+    const freesoundKey = $('#cfg-freesound-key').value.trim();
+    const freesoundClient = $('#cfg-freesound-client').value.trim();
     const payload = JSON.parse(JSON.stringify(updated));
     if(recovery) payload._recovery_code = recovery;
     if(giphyKey) payload._giphy_api_key = giphyKey;
+    if(freesoundKey) payload._freesound_api_key = freesoundKey;
+    if(freesoundClient) payload._freesound_client_id = freesoundClient;
     try{
       await api('/api/config', {
         method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
       });
       state.config = updated;
       if(giphyKey) state.giphyEnabled = true;
+      if(freesoundKey) state.freesoundEnabled = true;
       closeModal();
       toast(t('toast.settingsSaved'),'success');
     }catch(e){ toast(humanErr(e),'error'); btn.disabled = false; }
@@ -2441,6 +2476,7 @@ let soundToolGen = 0;
 let soundToolBuffer = null;
 let soundToolOut = null;
 let soundToolUrl = null;
+let soundBankAudio = null;
 
 function setSoundStatus(cls, text){
   const el = $('#st-status'); if(!el) return;
@@ -2471,7 +2507,18 @@ function openSoundTool(){
             <label>${esc(t('tool.s.fileLabel'))}</label>
             <button class="btn btn-primary" id="st-pick">${icon('upload')}${esc(t('tool.s.pick'))}</button>
             <input type="file" id="st-files" accept="audio/*,.mp3,.ogg,.wav,.m4a,.aac,.flac" hidden>
+            <button class="btn btn-sm" id="st-bank-toggle" type="button">${icon('music')}${esc(t('soundbank.button'))}</button>
             <span class="hint" id="st-info">${esc(t('tool.s.ready'))}</span>
+          </div>
+          <div id="st-bank-panel" style="display:none;border:1px solid var(--line);border-radius:12px;padding:10px;background:rgba(0,0,0,.18)">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+              <input type="text" id="st-bank-q" placeholder="${esc(t('soundbank.placeholder'))}" style="flex:1;min-width:140px;background:#0a1220;border:1px solid var(--line-strong);border-radius:10px;padding:.5rem .6rem;color:var(--text)">
+              <button class="btn btn-sm" id="st-bank-search" type="button">${esc(t('soundbank.search'))}</button>
+            </div>
+            <label style="display:flex;align-items:center;gap:6px;font-size:.76rem;color:var(--text-dim);margin-top:6px"><input type="checkbox" id="st-bank-cc0" checked style="width:auto">${esc(t('soundbank.cc0'))}</label>
+            <div class="hint" id="st-bank-status" style="margin-top:6px"></div>
+            <div id="st-bank-grid" class="sound-grid"></div>
+            <div class="hint" style="margin-top:6px;opacity:.65">${esc(t('soundbank.attribution'))}</div>
           </div>
           <div class="field">
             <label style="display:flex;align-items:center;gap:8px;font-size:.86rem;color:var(--text)">
@@ -2497,6 +2544,103 @@ function openSoundTool(){
   const fileInput = $('#st-files');
   const useBtn = $('#st-use');
   $('#st-pick').onclick = ()=>fileInput.click();
+  const bankPanel = $('#st-bank-panel');
+  let bankSeq = 0;
+  const setBankStatus = (text, kind)=>{
+    const el = $('#st-bank-status'); if(!el) return;
+    el.textContent = text || '';
+    el.style.color = kind === 'warn' ? 'var(--warn)' : kind === 'ok' ? 'var(--ok)' : 'var(--text-dim)';
+  };
+  const stopBankAudio = ()=>{
+    if(soundBankAudio){ try{ soundBankAudio.pause(); }catch(e){} soundBankAudio = null; }
+    $('#st-bank-grid')?.querySelectorAll('[data-prev]').forEach(b=>{ b.innerHTML = icon('play'); });
+  };
+  const loadFreesoundSound = async (item, btn)=>{
+    btn.disabled = true;
+    setBankStatus(t('soundbank.downloading'), 'dim');
+    try{
+      const r = await fetch('/api/fsounds/' + enc(String(item.id)) + '/download');
+      if(!r.ok){
+        let data = null; try{ data = await r.json(); }catch(e){}
+        const err = new Error(data?.error || t('soundbank.error'));
+        err.key = data?.key; err.code = data?.code;
+        throw err;
+      }
+      const blob = await r.blob();
+      const ext = blob.type.includes('ogg') ? '.ogg' : blob.type.includes('wav') ? '.wav' : '.mp3';
+      const file = new File([blob], 'freesound_' + item.id + ext, {type: blob.type || 'audio/mpeg'});
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      fileInput.files = dt.files;
+      fileInput.dispatchEvent(new Event('change'));
+      bankPanel.style.display = 'none';
+      setBankStatus('', 'dim');
+    }catch(e){
+      toast(humanErr(e), 'error');
+      setBankStatus(humanErr(e), 'warn');
+      btn.disabled = false;
+    }
+  };
+  const runSoundSearch = async (q)=>{
+    if(!state.freesoundEnabled){ setBankStatus(t('soundbank.noKey'), 'warn'); return; }
+    if(!q){ setBankStatus(t('soundbank.emptyQuery'), 'warn'); return; }
+    const seq = ++bankSeq;
+    const grid = $('#st-bank-grid');
+    stopBankAudio();
+    grid.innerHTML = '';
+    setBankStatus(t('soundbank.loading'), 'dim');
+    try{
+      const cc0 = $('#st-bank-cc0').checked ? '1' : '0';
+      const res = await api('/api/fsounds/search?q=' + enc(q) + '&cc0=' + cc0);
+      if(seq !== bankSeq) return;
+      const results = res.results || [];
+      if(!results.length){ setBankStatus(t('soundbank.noResults'), 'dim'); return; }
+      setBankStatus(String(results.length), 'dim');
+      for(const item of results){
+        const row = document.createElement('div'); row.className = 'sound-item';
+        const info = document.createElement('div'); info.className = 'info';
+        const nm = document.createElement('div'); nm.className = 'name'; nm.textContent = item.name || String(item.id);
+        const meta = document.createElement('div'); meta.className = 'meta';
+        meta.textContent = t('soundbank.meta',{user:item.username || '—',dur:(item.duration || 0).toFixed(1),license:item.license || ''});
+        info.appendChild(nm); info.appendChild(meta);
+        const prev = document.createElement('button'); prev.type='button'; prev.className='btn btn-sm'; prev.title=t('soundbank.preview'); prev.innerHTML=icon('play');
+        prev.dataset.prev = '1';
+        prev.onclick = ()=>{
+          const url = '/api/fsounds/' + enc(String(item.id)) + '/download';
+          if(soundBankAudio && soundBankAudio.datasetId === String(item.id) && !soundBankAudio.paused){
+            stopBankAudio(); return;
+          }
+          stopBankAudio();
+          const au = new Audio(url);
+          au.datasetId = String(item.id);
+          soundBankAudio = au;
+          au.onended = ()=>{ if(soundBankAudio === au) stopBankAudio(); };
+          au.play().then(()=>{ prev.innerHTML = icon('stop'); })
+            .catch(()=>{ toast(t('toast.audioUnavailable'),'error'); stopBankAudio(); });
+        };
+        const use = document.createElement('button'); use.type='button'; use.className='btn btn-sm btn-primary'; use.textContent=t('soundbank.use');
+        use.onclick = ()=>loadFreesoundSound(item, use);
+        row.appendChild(info); row.appendChild(prev); row.appendChild(use);
+        grid.appendChild(row);
+      }
+    }catch(e){
+      if(seq !== bankSeq) return;
+      toast(humanErr(e), 'error');
+      setBankStatus(humanErr(e), 'warn');
+    }
+  };
+  $('#st-bank-toggle').onclick = ()=>{
+    const show = bankPanel.style.display === 'none';
+    bankPanel.style.display = show ? '' : 'none';
+    if(show){
+      if(!state.freesoundEnabled){ setBankStatus(t('soundbank.noKey'), 'warn'); }
+      else if(!$('#st-bank-grid').children.length){ $('#st-bank-q').value = 'chime'; runSoundSearch('chime'); }
+      $('#st-bank-q').focus();
+    } else stopBankAudio();
+  };
+  $('#st-bank-search').onclick = ()=>runSoundSearch($('#st-bank-q').value.trim());
+  $('#st-bank-cc0').onchange = ()=>{ const q = $('#st-bank-q').value.trim(); if(q) runSoundSearch(q); };
+  $('#st-bank-q').addEventListener('keydown', (e)=>{ if(e.key === 'Enter'){ e.preventDefault(); runSoundSearch($('#st-bank-q').value.trim()); } });
   fileInput.onchange = async ()=>{
     const f = fileInput.files[0];
     fileInput.value = '';
