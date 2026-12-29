@@ -138,6 +138,77 @@ fn slugify(s: &str) -> String {
     out.trim_matches('_').to_string()
 }
 
+const B64_ALPHABET: &[u8; 64] =
+    b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+fn b64_encode(data: &[u8]) -> String {
+    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
+    for chunk in data.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = chunk.get(1).copied().unwrap_or(0) as u32;
+        let b2 = chunk.get(2).copied().unwrap_or(0) as u32;
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(B64_ALPHABET[((n >> 18) & 63) as usize] as char);
+        out.push(B64_ALPHABET[((n >> 12) & 63) as usize] as char);
+        if chunk.len() > 1 {
+            out.push(B64_ALPHABET[((n >> 6) & 63) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        if chunk.len() > 2 {
+            out.push(B64_ALPHABET[(n & 63) as usize] as char);
+        } else {
+            out.push('=');
+        }
+    }
+    out
+}
+
+fn b64_decode(text: &str) -> Option<Vec<u8>> {
+    let mut vals: Vec<u8> = Vec::new();
+    for b in text.bytes() {
+        if b.is_ascii_whitespace() {
+            continue;
+        }
+        let v = match b {
+            b'=' => 64,
+            b'A'..=b'Z' => b - b'A',
+            b'a'..=b'z' => b - b'a' + 26,
+            b'0'..=b'9' => b - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        };
+        vals.push(v);
+    }
+    if vals.len() % 4 != 0 {
+        return None;
+    }
+    let mut out = Vec::new();
+    let chunk_count = vals.len() / 4;
+    for (ci, chunk) in vals.chunks(4).enumerate() {
+        let last = ci + 1 == chunk_count;
+        let (a, b, c, d) = (chunk[0], chunk[1], chunk[2], chunk[3]);
+        if a >= 64 || b >= 64 {
+            return None;
+        }
+        if c == 64 && d != 64 {
+            return None;
+        }
+        if (c == 64 || d == 64) && !last {
+            return None;
+        }
+        out.push((a << 2) | (b >> 4));
+        if c != 64 {
+            out.push((b << 4) | (c >> 2));
+            if d != 64 {
+                out.push((c << 6) | d);
+            }
+        }
+    }
+    Some(out)
+}
+
 fn default_profile() -> profile::Profile {
     profile::Profile {
         schema_version: 1,
@@ -572,6 +643,277 @@ async fn rename_profile(
     let dir = utils::build_path(&st.profiles_dir, &new_dir);
     let p = profile::load_from_dir(&dir).unwrap_or_else(default_profile);
     json_ok(profile_to_value(&new_dir, &p, list_files(&dir)))
+}
+
+/// Exports a profile as a single JSON package (.carillon): profile.json plus
+/// base64-encoded image and sound assets.
+async fn export_profile(
+    State(st): State<WebState>,
+    AxPath(name): AxPath<String>,
+) -> Response {
+    if !utils::is_valid_directory_name(&name) || is_system_dir(&name) {
+        return json_err(StatusCode::BAD_REQUEST, "Nom de profil invalide");
+    }
+    let dir = utils::build_path(&st.profiles_dir, &name);
+    if !dir.is_dir() {
+        return json_err(StatusCode::NOT_FOUND, "Profil introuvable");
+    }
+    let Some(profile_json) = utils::read_json_file(&build_path_json(&dir)) else {
+        return json_err(StatusCode::NOT_FOUND, "profile.json introuvable");
+    };
+
+    let Some(p) = profile::load_from_dir(&dir) else {
+        return json_err(StatusCode::NOT_FOUND, "Profile.json illisible");
+    };
+
+    let mut assets: Vec<Value> = Vec::new();
+    if !p.welcome.file.is_empty()
+        && utils::is_valid_filename(&p.welcome.file, utils::FileClass::Animation).is_ok()
+    {
+        if let Ok(bytes) = std::fs::read(utils::build_path(&dir, &p.welcome.file)) {
+            assets.push(json!({
+                "file": p.welcome.file,
+                "kind": "image",
+                "data": b64_encode(&bytes),
+            }));
+        }
+    }
+    if !p.ring_button.file.is_empty()
+        && utils::is_valid_filename(&p.ring_button.file, utils::FileClass::Sound).is_ok()
+    {
+        if let Ok(bytes) = std::fs::read(utils::build_path(&dir, &p.ring_button.file)) {
+            assets.push(json!({
+                "file": p.ring_button.file,
+                "kind": "sound",
+                "data": b64_encode(&bytes),
+            }));
+        }
+    }
+
+    json_ok(json!({
+        "format": "doorbell-mqtt-unifi-profile",
+        "version": 1,
+        "name": name,
+        "exportedAt": chrono::Utc::now().timestamp(),
+        "profile": profile_json,
+        "assets": assets,
+    }))
+}
+
+fn build_path_json(dir: &Path) -> PathBuf {
+    utils::build_path(dir, "profile.json")
+}
+
+fn import_profile_package(
+    st: &WebState,
+    raw_name: &str,
+    pkg: &Value,
+) -> Result<Value, (StatusCode, String)> {
+    let name = raw_name.trim();
+    if name.is_empty() {
+        return Err((StatusCode::BAD_REQUEST, "Le nom du profil est requis".into()));
+    }
+    let dir_name = slugify(name);
+    if dir_name.is_empty() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "Le nom doit contenir au moins une lettre ou un chiffre".into(),
+        ));
+    }
+    if !utils::is_valid_directory_name(&dir_name) || is_system_dir(&dir_name) {
+        return Err((StatusCode::BAD_REQUEST, "Nom de dossier invalide".into()));
+    }
+    let dest = utils::build_path(&st.profiles_dir, &dir_name);
+    if dest.exists() {
+        return Err((
+            StatusCode::CONFLICT,
+            "Un profil avec ce nom existe déjà".into(),
+        ));
+    }
+
+    if pkg.get("format").and_then(Value::as_str) != Some("doorbell-mqtt-unifi-profile") {
+        return Err((StatusCode::BAD_REQUEST, "Format de paquet invalide".into()));
+    }
+    if pkg.get("version").and_then(Value::as_i64) != Some(1) {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "Version de paquet non supportée".into(),
+        ));
+    }
+    let Some(profile_json) = pkg.get("profile").filter(|v| v.is_object()) else {
+        return Err((StatusCode::BAD_REQUEST, "Profile.json manquant dans le paquet".into()));
+    };
+    let Some(assets) = pkg.get("assets").and_then(Value::as_array) else {
+        return Err((StatusCode::BAD_REQUEST, "Liste des fichiers manquante".into()));
+    };
+
+    let tmp_root = utils::build_path(&st.profiles_dir, "tmp");
+    if !utils::create_directory(&tmp_root) {
+        return Err((
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Création du dossier temporaire impossible".into(),
+        ));
+    }
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let staging = utils::build_path(&tmp_root, &format!("import_{stamp}"));
+    if !utils::create_directory(&staging) {
+        return Err((
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Création du dossier temporaire impossible".into(),
+        ));
+    }
+
+    let result = (|| -> Result<Value, (StatusCode, String)> {
+        let text = serde_json::to_string_pretty(profile_json).map_err(|e| {
+            (
+                StatusCode::BAD_REQUEST,
+                format!("profile.json invalide : {e}"),
+            )
+        })?;
+        std::fs::write(build_path_json(&staging), text).map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Écriture du profil impossible : {e}"),
+            )
+        })?;
+
+        for item in assets {
+            let obj = item.as_object().ok_or((
+                StatusCode::BAD_REQUEST,
+                "Fichier de paquet invalide".to_string(),
+            ))?;
+            let file = obj
+                .get("file")
+                .and_then(Value::as_str)
+                .ok_or((StatusCode::BAD_REQUEST, "Nom de fichier manquant".to_string()))?;
+            let kind = obj
+                .get("kind")
+                .and_then(Value::as_str)
+                .ok_or((StatusCode::BAD_REQUEST, "Type de fichier manquant".to_string()))?;
+            let data = obj
+                .get("data")
+                .and_then(Value::as_str)
+                .ok_or((StatusCode::BAD_REQUEST, "Données de fichier manquantes".to_string()))?;
+            let cls = match kind {
+                "image" => utils::FileClass::Animation,
+                "sound" => utils::FileClass::Sound,
+                _ => {
+                    return Err((
+                        StatusCode::BAD_REQUEST,
+                        format!("Type de fichier invalide : {kind}"),
+                    ));
+                }
+            };
+            if let Err(e) = utils::is_valid_filename(file, cls) {
+                return Err((StatusCode::BAD_REQUEST, format!("Fichier '{file}' : {}", e.message)));
+            }
+            let bytes = b64_decode(data).ok_or((
+                StatusCode::BAD_REQUEST,
+                format!("Données invalides pour '{file}'"),
+            ))?;
+            if bytes.is_empty() {
+                return Err((StatusCode::BAD_REQUEST, format!("Fichier '{file}' vide")));
+            }
+            if bytes.len() > 1_048_576 {
+                return Err((
+                    StatusCode::BAD_REQUEST,
+                    format!("Fichier '{file}' trop volumineux (max 1 Mo)"),
+                ));
+            }
+            let path = utils::build_path(&staging, file);
+            std::fs::write(&path, bytes).map_err(|e| {
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    format!("Écriture de '{file}' impossible : {e}"),
+                )
+            })?;
+            if let Err(e) = utils::is_valid_file(&path, cls) {
+                return Err((
+                    StatusCode::BAD_REQUEST,
+                    format!("Fichier '{file}' invalide : {}", e.message),
+                ));
+            }
+        }
+
+        let p = profile::load_from_dir(&staging).ok_or((
+            StatusCode::BAD_REQUEST,
+            "profile.json illisible".to_string(),
+        ))?;
+
+        if !p.welcome.file.is_empty() {
+            if let Err(e) = utils::is_valid_filename(&p.welcome.file, utils::FileClass::Animation) {
+                return Err((
+                    StatusCode::BAD_REQUEST,
+                    format!("Nom d'image invalide : {}", e.message),
+                ));
+            }
+            if !utils::build_path(&staging, &p.welcome.file).is_file() {
+                return Err((
+                    StatusCode::BAD_REQUEST,
+                    format!("Image '{}' absente du paquet", p.welcome.file),
+                ));
+            }
+        } else if p.welcome.enabled {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                "Image activée mais aucun fichier indiqué".into(),
+            ));
+        }
+        if !p.ring_button.file.is_empty() {
+            if let Err(e) =
+                utils::is_valid_filename(&p.ring_button.file, utils::FileClass::Sound)
+            {
+                return Err((
+                    StatusCode::BAD_REQUEST,
+                    format!("Nom de sonnerie invalide : {}", e.message),
+                ));
+            }
+            if !utils::build_path(&staging, &p.ring_button.file).is_file() {
+                return Err((
+                    StatusCode::BAD_REQUEST,
+                    format!("Sonnerie '{}' absente du paquet", p.ring_button.file),
+                ));
+            }
+        } else if p.ring_button.enabled {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                "Sonnerie activée mais aucun fichier indiqué".into(),
+            ));
+        }
+
+        std::fs::rename(&staging, &dest).map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Création du profil impossible : {e}"),
+            )
+        })?;
+
+        let p = profile::load_from_dir(&dest).unwrap_or_else(default_profile);
+        Ok(profile_to_value(&dir_name, &p, list_files(&dest)))
+    })();
+
+    if result.is_err() {
+        let _ = std::fs::remove_dir_all(&staging);
+    }
+    result
+}
+
+async fn import_profile(State(st): State<WebState>, Json(body): Json<Value>) -> Response {
+    let name = body
+        .get("name")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .unwrap_or("");
+    let Some(pkg) = body.get("package") else {
+        return json_err(StatusCode::BAD_REQUEST, "Paquet manquant");
+    };
+    match import_profile_package(&st, name, pkg) {
+        Ok(v) => json_ok(v),
+        Err((status, msg)) => json_err(status, msg),
+    }
 }
 
 async fn update_metadata(
@@ -1037,8 +1379,10 @@ pub fn run(ctx: Arc<Ctx>, config_path: PathBuf, profiles_dir: PathBuf, bind: &st
         .route("/api/bootstrap", get(bootstrap))
         .route("/api/config", put(update_config))
         .route("/api/profiles", post(create_profile))
+        .route("/api/profiles/import", post(import_profile))
         .route("/api/profiles/{name}", delete(delete_profile))
         .route("/api/profiles/{name}/rename", put(rename_profile))
+        .route("/api/profiles/{name}/export", get(export_profile))
         .route("/api/profiles/{name}/metadata", put(update_metadata))
         .route("/api/profiles/{name}/upload", post(upload_asset))
         .route("/api/profiles/{name}/image", get(profile_image))
@@ -1056,7 +1400,7 @@ pub fn run(ctx: Arc<Ctx>, config_path: PathBuf, profiles_dir: PathBuf, bind: &st
         .route("/api/actions/sync", post(action_sync))
         .route("/api/actions/sfx", post(action_sfx))
         .with_state(state)
-        .layer(DefaultBodyLimit::max(4 * 1024 * 1024));
+        .layer(DefaultBodyLimit::max(12 * 1024 * 1024));
 
     let rt = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
@@ -1089,6 +1433,15 @@ pub fn run(ctx: Arc<Ctx>, config_path: PathBuf, profiles_dir: PathBuf, bind: &st
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn base64_roundtrip() {
+        for sample in [b"".as_slice(), b"f", b"fo", b"foo", b"hello world!"] {
+            let enc = b64_encode(sample);
+            assert_eq!(b64_decode(&enc).as_deref(), Some(sample));
+        }
+        assert!(b64_decode("!!!").is_none());
+    }
 
     #[test]
     fn validates_good_config() {
