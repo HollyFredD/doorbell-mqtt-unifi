@@ -464,6 +464,7 @@ function render(){
   sel.innerHTML = state.profiles.map(x=>`<option value="${esc(x.name)}"${x.name===selectedName?' selected':''}>${esc(x.name)}</option>`).join('');
   sel.disabled = !state.profiles.length;
   $('#btn-new').disabled = false;
+  $('#btn-settings').disabled = false;
   $('#btn-del').disabled = !p;
   $('#btn-rename').disabled = !p;
   const ipcMode = state.app.applyMethod === 'ipc';
@@ -642,6 +643,7 @@ async function onSave(){
   btn.disabled = true; btn.innerHTML = '<span class="spin"></span><span>Enregistrement…</span>';
   try{
     await persistMetadata();
+    btn.innerHTML = old;
     render();
     toast('Profil enregistré','success');
     refreshSync();
@@ -661,11 +663,13 @@ async function onSync(){
     await persistMetadata();
     await api(`/api/profiles/${enc(selectedName)}/apply`, {method:'POST'});
     state = await api('/api/bootstrap');
+    btn.innerHTML = old;
     render();
     toast('Carillon synchronisé','success');
     refreshSync();
   }catch(e){
     toast(humanErr(e),'error');
+    btn.innerHTML = old;
     render();
   }
 }
