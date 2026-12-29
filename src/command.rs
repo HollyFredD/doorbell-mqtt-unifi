@@ -382,3 +382,105 @@ pub fn reapply_last_profile(ctx: &Ctx, _payload: &str) {
         apply_custom(ctx, &last.profile_name);
     }
 }
+
+/// Directory of the last applied profile, when it still exists locally.
+fn resolve_last_applied_dir(ctx: &Ctx) -> Option<(PathBuf, String)> {
+    let last = state::load(&ctx.state_dir).ok()?;
+
+    let dir = if last.is_preset {
+        ctx.repo
+            .resolve_preset(&ctx.cfg.presets, &last.profile_name)
+    } else {
+        let d = utils::build_path(ctx.repo.base_dir(), &last.profile_name);
+        utils::directory_exists(&d).then_some(d)
+    };
+
+    dir.map(|d| (d, last.profile_name))
+}
+
+/// Home Assistant "Sync from doorbell" button: pulls the doorbell's live state
+/// into the last applied profile.
+pub fn sync_profile(ctx: &Ctx, _payload: &str) {
+    ctx.ha.set_state("syncing");
+
+    match resolve_last_applied_dir(ctx) {
+        Some((dir, name)) => sync_profile_dir(ctx, &dir, &name),
+        None => {
+            ctx.ha.set_error(
+                ERROR_PROFILE_NOT_FOUND,
+                "No previously applied profile to sync into",
+            );
+            ctx.ha.set_state("idle");
+        }
+    }
+}
+
+/// Pulls the doorbell's current profile (live config + assets) into the given
+/// named profile directory. IPC only, like validation.
+pub fn sync_profile_dir(ctx: &Ctx, dir: &Path, label: &str) {
+    ctx.ha.set_state("syncing");
+
+    if ctx.cfg.apply_method == ApplyMethod::Legacy {
+        ctx.ha.set_error(
+            ERROR_PROFILE_SYNC_UNAVAILABLE,
+            "Syncing from the doorbell requires the IPC apply method",
+        );
+        ctx.ha.set_state("idle");
+        return;
+    }
+
+    if !utils::directory_exists(dir) {
+        ctx.ha.set_error(
+            ERROR_PROFILE_NOT_FOUND,
+            &format!("Profile '{label}' not found"),
+        );
+        ctx.ha.set_state("idle");
+        return;
+    }
+
+    let Some(session) = connect(ctx) else {
+        ctx.ha.set_state("idle");
+        return;
+    };
+
+    match remote::sync_pull(&session, dir, ctx.cfg.apply_method) {
+        Ok(p) => {
+            log_info!(
+                "Profile '{}' synced from the doorbell (image='{}', sound='{}')",
+                label,
+                p.welcome.file,
+                p.ring_button.file
+            );
+            ctx.ha.clear_error();
+        }
+        Err(e) => ctx.ha.app_err(&e),
+    }
+
+    ctx.ha.set_state("idle");
+}
+
+/// Compares each named local profile against the doorbell's live IPC state.
+/// Returns the live state hash and, per profile, whether it matches.
+/// Err when the live state cannot be read (SSH, parsing).
+pub fn sync_statuses(ctx: &Ctx) -> AppResult<(String, Vec<(String, String)>)> {
+    let session = connect(ctx).ok_or_else(|| AppError::from_code(ERROR_SSH_CONNECTION_FAILED))?;
+
+    let mut live = remote::fetch_profile_state(&session)?;
+    live.sort();
+    let live_hash = live.compute_hash();
+
+    let mut out = Vec::new();
+    for (name, dir) in ctx.repo.list_profile_dirs() {
+        let Some(p) = profile::load_from_dir(&dir) else {
+            continue;
+        };
+        let status = if profile::state_matches_local(&live, &p) {
+            "identical"
+        } else {
+            "different"
+        };
+        out.push((name, status.to_string()));
+    }
+
+    Ok((live_hash, out))
+}

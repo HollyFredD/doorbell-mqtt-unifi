@@ -27,6 +27,11 @@ impl ProfilesRepo {
         })
     }
 
+    /// The profile base directory.
+    pub fn base_dir(&self) -> &Path {
+        &self.dir
+    }
+
     /// Directory of the preset whose display name matches `preset_name` (case-insensitive).
     pub fn resolve_preset(&self, presets: &[Preset], preset_name: &str) -> Option<PathBuf> {
         let Some(preset) = presets
@@ -43,6 +48,34 @@ impl ProfilesRepo {
             preset.directory
         );
         Some(utils::build_path(&self.dir, &preset.directory))
+    }
+
+    /// Top-level profile directories (name, path), excluding hidden entries and
+    /// the service-owned `tmp`, `downloads` and `partial` folders.
+    pub fn list_profile_dirs(&self) -> Vec<(String, PathBuf)> {
+        const SYSTEM: &[&str] = &["tmp", "downloads", "partial"];
+
+        let mut out = Vec::new();
+        let Ok(entries) = fs::read_dir(&self.dir) else {
+            return out;
+        };
+
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !path.is_dir() {
+                continue;
+            }
+            let Ok(name) = entry.file_name().into_string() else {
+                continue;
+            };
+            if name.starts_with('.') || SYSTEM.contains(&name.as_str()) {
+                continue;
+            }
+            out.push((name, path));
+        }
+
+        out.sort_by(|a, b| a.0.cmp(&b.0));
+        out
     }
 
     /// `<profiles>/tmp/download_XXXXXX`

@@ -433,6 +433,135 @@ pub fn fetch_state(session: &SshSession) -> AppResult<IpcRaw> {
     )
 }
 
+/// The doorbell's live IPC state, parsed into typed form.
+pub fn fetch_profile_state(session: &SshSession) -> AppResult<crate::state::ProfileState> {
+    fetch_state(session).and_then(|raw| {
+        profile::parse_validate_response(&raw)
+            .ok_or_else(|| AppError::from_code(ERROR_STATE_PARSE_FAILED))
+    })
+}
+
+/// Downloads the doorbell's active `customAnimations`/`customSounds` and the
+/// assets they reference into `profile_dir`, overwriting `profile.json` (kept
+/// as `profile.json.bak` first) and the referenced asset files.
+///
+/// IPC only: like validation, the live config is read over `ubnt_ipc_cli`, so
+/// the pull reflects what the doorbell is really running — not the persistent
+/// `.conf` files. Returns the extracted profile.
+pub fn sync_pull(
+    session: &SshSession,
+    profile_dir: &Path,
+    method: ApplyMethod,
+) -> AppResult<Profile> {
+    if method != ApplyMethod::Ipc {
+        return Err(AppError::from_code(ERROR_PROFILE_SYNC_UNAVAILABLE));
+    }
+
+    let p = profile::profile_from_state(&fetch_profile_state(session)?);
+
+    let tmp_dir =
+        utils::make_temp_dir(&format!("{}/.sync_", profile_dir.display())).map_err(|e| {
+            log_error!("Failed to create temp dir for profile sync: {}", e);
+            AppError::from_code(ERROR_LOCAL_TEMP_DIR_CREATE_FAILED)
+        })?;
+
+    let staged = stage_synced_assets(session, &tmp_dir, &p);
+
+    let committed = staged.and_then(|()| commit_synced_assets(&tmp_dir, profile_dir, &p));
+
+    let _ = fs::remove_dir_all(&tmp_dir);
+    committed?;
+
+    Ok(p)
+}
+
+fn stage_synced_assets(session: &SshSession, tmp_dir: &Path, p: &Profile) -> AppResult {
+    // Animation: <file> is the PNG name, stored remotely as <file>.anim
+    if p.welcome.enabled && !p.welcome.file.is_empty() {
+        utils::is_valid_filename(&p.welcome.file, FileClass::Animation)
+            .map_err(|e| e.wrap(format!("Animation '{}'", p.welcome.file)))?;
+
+        let remote = format!("/etc/persistent/lcm/animation/{}.anim", p.welcome.file);
+        let local = utils::build_path(tmp_dir, &p.welcome.file);
+        if !session.download(&remote, &local) {
+            return Err(AppError::new(
+                ERROR_PROFILE_DOWNLOAD_FAILED,
+                format!("Failed to download animation '{}'", p.welcome.file),
+            ));
+        }
+        utils::is_valid_file(&local, FileClass::Animation)
+            .map_err(|e| e.wrap(format!("Downloaded animation '{}'", p.welcome.file)))?;
+    }
+
+    if p.ring_button.enabled && !p.ring_button.file.is_empty() {
+        utils::is_valid_filename(&p.ring_button.file, FileClass::Sound)
+            .map_err(|e| e.wrap(format!("Sound '{}'", p.ring_button.file)))?;
+
+        let remote = format!("/etc/persistent/sounds/{}", p.ring_button.file);
+        let local = utils::build_path(tmp_dir, &p.ring_button.file);
+        if !session.download(&remote, &local) {
+            return Err(AppError::new(
+                ERROR_PROFILE_DOWNLOAD_FAILED,
+                format!("Failed to download sound '{}'", p.ring_button.file),
+            ));
+        }
+        utils::is_valid_file(&local, FileClass::Sound)
+            .map_err(|e| e.wrap(format!("Downloaded sound '{}'", p.ring_button.file)))?;
+    }
+
+    Ok(())
+}
+
+/// Moves staged assets into the profile directory, keeps `profile.json.bak`,
+/// then writes the new `profile.json`.
+fn commit_synced_assets(tmp_dir: &Path, profile_dir: &Path, p: &Profile) -> AppResult {
+    let profile_json = utils::build_path(profile_dir, "profile.json");
+    if profile_json.is_file() {
+        let bak = utils::build_path(profile_dir, "profile.json.bak");
+        if let Err(e) = fs::copy(&profile_json, &bak) {
+            log_warn!("Failed to back up '{}': {}", profile_json.display(), e);
+        }
+    }
+
+    let entries = fs::read_dir(tmp_dir).map_err(|e| {
+        log_error!("Failed to list staging dir '{}': {}", tmp_dir.display(), e);
+        AppError::from_code(ERROR_LOCAL_FILE_READ_FAILED)
+    })?;
+
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let Some(name) = path.file_name().and_then(|n| n.to_str()).map(str::to_owned) else {
+            continue;
+        };
+        if name.starts_with('.') {
+            continue;
+        }
+        let target = utils::build_path(profile_dir, &name);
+        if let Err(e) = fs::rename(&path, &target) {
+            log_error!(
+                "Failed to move '{}' into '{}': {}",
+                path.display(),
+                target.display(),
+                e
+            );
+            return Err(AppError::from_code(ERROR_LOCAL_FILE_WRITE_FAILED));
+        }
+    }
+
+    if !profile::write_to_file(&profile_json, p) {
+        log_error!(
+            "Failed to write '{}' after profile sync",
+            profile_json.display()
+        );
+        return Err(AppError::from_code(ERROR_LOCAL_FILE_WRITE_FAILED));
+    }
+
+    Ok(())
+}
+
 /// Downloads the doorbell's .conf files and the assets they reference into `tmp_dir`.
 pub fn profile_download_and_load(session: &SshSession, tmp_dir: &Path) -> Option<Profile> {
     if !conf_download(session, tmp_dir) {

@@ -92,6 +92,7 @@ error_codes! {
     4001 ERROR_PROFILE_NOT_FOUND "Profile folder not found"
     4002 ERROR_PROFILE_INVALID "Profile is invalid"
     4003 ERROR_PROFILE_DOWNLOAD_FAILED "Profile download failed"
+    4004 ERROR_PROFILE_SYNC_UNAVAILABLE "Profile sync unavailable (legacy apply method)"
 
     // Profile upload
     4100 ERROR_PROFILE_UPLOAD_FAILED "Profile upload failed"

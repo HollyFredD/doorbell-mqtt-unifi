@@ -333,6 +333,99 @@ pub fn parse_validate_response(raw: &IpcRaw) -> Option<ProfileState> {
     })
 }
 
+/// Converts the doorbell's live IPC state into a local profile model.
+/// Only the WELCOME animation and RING_BUTTON_PRESSED sound are mapped
+/// (the profile model supports one animation and one ring sound).
+pub fn profile_from_state(s: &ProfileState) -> Profile {
+    let mut p = Profile {
+        schema_version: 1,
+        ..Profile::default()
+    };
+
+    if let Some(a) = s
+        .custom_animations
+        .iter()
+        .find(|a| a.gui_id.as_deref() == Some("WELCOME"))
+    {
+        p.welcome = Welcome {
+            enabled: a.enable,
+            file: a.file.clone().unwrap_or_default(),
+            count: a.count,
+            duration_ms: a.duration_ms,
+            loop_: a.loop_,
+            gui_id: "WELCOME".to_string(),
+        };
+    }
+
+    if let Some(snd) = s
+        .custom_sounds
+        .iter()
+        .find(|snd| snd.sound_state_name.as_deref() == Some("RING_BUTTON_PRESSED"))
+    {
+        p.ring_button = RingButton {
+            enabled: snd.enable,
+            file: snd.file.clone().unwrap_or_default(),
+            repeat_times: snd.repeat_times,
+            volume: snd.volume,
+            sound_state_name: "RING_BUTTON_PRESSED".to_string(),
+        };
+    }
+
+    p
+}
+
+fn animation_active(w: &Welcome) -> bool {
+    w.enabled && !w.file.is_empty()
+}
+
+fn sound_active(r: &RingButton) -> bool {
+    r.enabled && !r.file.is_empty()
+}
+
+/// True when a live animation entry matches the local welcome slot.
+fn match_animation(live: Option<&Animation>, w: &Welcome) -> bool {
+    if !animation_active(w) {
+        // Disabled local slot: the doorbell may echo a disabled entry or omit it.
+        return live.is_none_or(|a| !a.enable);
+    }
+    live.is_some_and(|a| {
+        a.enable
+            && a.file.as_deref() == Some(w.file.as_str())
+            && a.count == w.count
+            && a.duration_ms == w.duration_ms
+            && a.loop_ == w.loop_
+    })
+}
+
+/// True when a live sound entry matches the local ring_button slot.
+fn match_sound(live: Option<&Sound>, r: &RingButton) -> bool {
+    if !sound_active(r) {
+        return live.is_none_or(|s| !s.enable);
+    }
+    live.is_some_and(|s| {
+        s.enable
+            && s.file.as_deref() == Some(r.file.as_str())
+            && s.repeat_times == r.repeat_times
+            && s.volume == r.volume
+    })
+}
+
+/// True when the doorbell's live state matches what the local profile describes,
+/// slot by slot. Disabled local slots match any absent or disabled live entry,
+/// so empty profiles aren't flagged only because the doorbell echoes an entry.
+pub fn state_matches_local(live: &ProfileState, p: &Profile) -> bool {
+    let live_anim = live
+        .custom_animations
+        .iter()
+        .find(|a| a.gui_id.as_deref() == Some("WELCOME"));
+    let live_snd = live
+        .custom_sounds
+        .iter()
+        .find(|s| s.sound_state_name.as_deref() == Some("RING_BUTTON_PRESSED"));
+
+    match_animation(live_anim, &p.welcome) && match_sound(live_snd, &p.ring_button)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -376,5 +469,139 @@ mod tests {
         assert_eq!(state.custom_sounds[0].volume, 5);
 
         assert!(parse_validate_response(&IpcRaw::default()).is_none());
+    }
+
+    fn live_state() -> ProfileState {
+        ProfileState {
+            custom_animations: vec![Animation {
+                count: 60,
+                duration_ms: 1960,
+                enable: true,
+                file: Some("test.png".into()),
+                gui_id: Some("WELCOME".into()),
+                loop_: false,
+            }],
+            custom_sounds: vec![Sound {
+                enable: true,
+                file: Some("test.ogg".into()),
+                repeat_times: 2,
+                sound_state_name: Some("RING_BUTTON_PRESSED".into()),
+                volume: 80,
+            }],
+        }
+    }
+
+    #[test]
+    fn profile_from_state_maps_live_entries() {
+        let p = profile_from_state(&live_state());
+        assert!(p.welcome.enabled);
+        assert_eq!(p.welcome.file, "test.png");
+        assert_eq!(p.welcome.count, 60);
+        assert_eq!(p.welcome.duration_ms, 1960);
+        assert_eq!(p.welcome.gui_id, "WELCOME");
+        assert!(p.ring_button.enabled);
+        assert_eq!(p.ring_button.file, "test.ogg");
+        assert_eq!(p.ring_button.repeat_times, 2);
+        assert_eq!(p.ring_button.volume, 80);
+        assert_eq!(p.ring_button.sound_state_name, "RING_BUTTON_PRESSED");
+    }
+
+    #[test]
+    fn profile_from_state_ignores_unrelated_entries() {
+        let mut live = live_state();
+        live.custom_animations.insert(
+            0,
+            Animation {
+                count: 1,
+                duration_ms: 1,
+                enable: true,
+                file: Some("other.png".into()),
+                gui_id: Some("VISITOR".into()),
+                loop_: false,
+            },
+        );
+        let p = profile_from_state(&live);
+        assert_eq!(p.welcome.file, "test.png");
+    }
+
+    #[test]
+    fn state_matches_local_when_equal() {
+        let p = Profile {
+            welcome: Welcome {
+                enabled: true,
+                file: "test.png".into(),
+                count: 60,
+                duration_ms: 1960,
+                loop_: false,
+                gui_id: "WELCOME".into(),
+            },
+            ring_button: RingButton {
+                enabled: true,
+                file: "test.ogg".into(),
+                repeat_times: 2,
+                volume: 80,
+                sound_state_name: "RING_BUTTON_PRESSED".into(),
+            },
+            ..Profile::default()
+        };
+        assert!(state_matches_local(&live_state(), &p));
+    }
+
+    #[test]
+    fn state_matches_local_flags_differences() {
+        let base = Profile {
+            welcome: Welcome {
+                enabled: true,
+                file: "test.png".into(),
+                count: 60,
+                duration_ms: 1960,
+                loop_: false,
+                gui_id: "WELCOME".into(),
+            },
+            ring_button: RingButton {
+                enabled: true,
+                file: "test.ogg".into(),
+                repeat_times: 1,
+                volume: 100,
+                sound_state_name: "RING_BUTTON_PRESSED".into(),
+            },
+            ..Profile::default()
+        };
+
+        // Different volume and repeat count -> different
+        assert!(!state_matches_local(&live_state(), &base));
+
+        // Missing live animation -> different
+        let mut live = live_state();
+        live.custom_animations.clear();
+        assert!(!state_matches_local(&live, &base));
+    }
+
+    #[test]
+    fn state_matches_local_tolerates_disabled_slots() {
+        // Local profile fully disabled matches an empty doorbell…
+        let empty = Profile::default();
+        let live_empty = ProfileState::default();
+        assert!(state_matches_local(&live_empty, &empty));
+
+        // …and a doorbell that echoes disabled entries.
+        let mut live = live_state();
+        live.custom_animations[0].enable = false;
+        live.custom_sounds[0].enable = false;
+        assert!(state_matches_local(&live, &empty));
+
+        // But a profile with an enabled animation mismatches an empty doorbell.
+        let active = Profile {
+            welcome: Welcome {
+                enabled: true,
+                file: "test.png".into(),
+                count: 60,
+                duration_ms: 1960,
+                loop_: false,
+                gui_id: "WELCOME".into(),
+            },
+            ..Profile::default()
+        };
+        assert!(!state_matches_local(&ProfileState::default(), &active));
     }
 }

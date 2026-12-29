@@ -47,7 +47,9 @@ pub struct AppliedState {
 }
 
 impl ProfileState {
-    fn sort(&mut self) {
+    /// Sorts entries by guiId / soundStateName so that two equivalent states
+    /// hash identically regardless of order.
+    pub fn sort(&mut self) {
         self.custom_animations.sort_by(|a, b| {
             a.gui_id
                 .as_deref()
@@ -64,7 +66,7 @@ impl ProfileState {
 
     /// SHA-256 over a canonical line per entry. Same input format as the C service,
     /// so hashes saved by older versions still validate.
-    fn compute_hash(&self) -> String {
+    pub fn compute_hash(&self) -> String {
         let b = |v: bool| if v { "1" } else { "0" };
         let mut text = String::new();
 

@@ -309,6 +309,16 @@ pub const ENTITIES: &[Entity] = &[
         ..BASE
     },
     Entity {
+        component: "button",
+        object_id: "sync_profile",
+        name: "Sync from doorbell",
+        category: Some("config"),
+        command_topic: Some("cmd/sync_profile"),
+        icon: "mdi:swap-vertical",
+        handler: Some(command::sync_profile),
+        ..BASE
+    },
+    Entity {
         object_id: "last_download",
         name: "Last asset download",
         category: Some("diagnostic"),

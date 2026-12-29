@@ -140,6 +140,7 @@ Entities include:
 - Preset Profile selector
 - Custom Profile Directory input
 - Download Assets button
+- **Sync from doorbell button** (pulls the doorbell's live profile into the last applied profile)
 - Test Config button
 - Last Applied Profile sensor
 - Last Error sensor
@@ -302,10 +303,12 @@ Then open `http://<docker-host>:8080`.
 ### What you can do
 
 - **Accueil** — status snapshot (last applied profile, apply method), quick actions
-  (reapply, validate, test config, download assets).
+  (reapply, validate, test config, download assets, **Synchroniser** — pulls the
+  doorbell's live configuration into the last applied profile).
 - **Profils** — create profiles, upload the welcome **image** (PNG) and the **ring sound**
   (OGG/WAV), tune playback (loop, duration, count, volume, repetitions) with live
-  preview, apply straight to the doorbell.
+  preview, apply straight to the doorbell, or **pull** the doorbell's current profile
+  back into a profile (with a per-profile **En sync / Différences** status badge).
 - **Sons** — manage ad-hoc SFX: default volume, play/pause individual sounds and
   upload files to the sounds library.
 - **Configuration** — friendly editors for MQTT, SSH, UniFi apply method, presets and

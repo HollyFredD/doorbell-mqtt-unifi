@@ -163,6 +163,59 @@ Must be set to `RING_BUTTON_PRESSED`
 - Duplicate preset names are not allowed (enforced at config level).
 - Missing required fields may cause profile load or upload failure.
 
+# Synchronisation (Récupérer depuis la sonnette)
+
+Applying a profile is a one-way **push** (local → doorbell). Since this release, the
+service also supports the reverse direction: **pulling** the profile that is currently
+configured on the doorbell back into a local profile directory, so both sides can be
+kept in sync.
+
+## How a pull works
+
+When a pull runs for a named profile (e.g. `halloween`):
+
+1. The doorbell's **live** configuration is read over IPC
+   (`customAnimations` + `customSounds`), the same source used by *Validate profile* —
+   not the persistent `.conf` files.
+2. The `WELCOME` animation and `RING_BUTTON_PRESSED` sound are mapped into a local
+   `Profile`.
+3. The referenced asset files are downloaded:
+   - animation → `/etc/persistent/lcm/animation/<file>.anim` → `<profile>/<file>`
+   - sound → `/etc/persistent/sounds/<file>` → `<profile>/<file>`
+4. `profile.json` is rewritten and the assets are placed in the profile directory.
+
+Before being overwritten, the previous `profile.json` is kept as `profile.json.bak`
+in the same directory as a safety net.
+
+## Where a pull is available
+
+- **Web interface (Profils)** — each profile card shows a sync status badge and a
+  **Récupérer** button that pulls the doorbell's current state into that profile.
+- **Web interface (Accueil)** — **Synchroniser** pulls into the last applied profile.
+- **Home Assistant** — the **Sync from doorbell** button (`cmd/sync_profile`) pulls
+  into the last applied profile.
+
+## Status badges
+
+After a pull/apply, the web interface compares each local profile against the
+doorbell's live state and shows one of:
+
+| Badge          | Meaning                                                    |
+|----------------|------------------------------------------------------------|
+| **En sync**    | The local profile matches the doorbell's live state.       |
+| **Différences**| The doorbell differs — use **Récupérer** or **Appliquer** to align them. |
+
+## Limitations
+
+- **IPC apply method only.** Like *Validate profile*, the pull and the status
+  comparison depend on `ubnt_ipc_cli` and are unavailable when `apply_method` is
+  `legacy`. Legacy users can still capture a snapshot with the **Télécharger**
+  action (see `asset-download.md`).
+- The live configuration is read as-is: a profile slot disabled on the doorbell
+  will come back disabled (with no file), and vice-versa.
+- Old asset files that are no longer referenced by the pulled profile are left in
+  place; they are harmless and can be removed manually.
+
 # Design Philosophy
 
 Profiles are intentionally:

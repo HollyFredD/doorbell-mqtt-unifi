@@ -118,3 +118,8 @@ The Asset Download feature is designed to:
 - Provide a safe, versioned workflow
 
 Each download is timestamped and isolated to prevent accidental overwrites.
+
+> **Prefer in-place sync?** For wiring a downloaded configuration into an existing
+> named profile (overwriting it, with `profile.json.bak` kept), use the **Récupérer**
+> action from the Profils tab instead — it reads the doorbell's live state over IPC.
+> See `profiles.md` → *Synchronisation*.

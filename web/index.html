@@ -435,6 +435,7 @@ const ICONS = {
   bell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
   image:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.5-3.5L6 21"/></svg>',
   music:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
+  swap:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M8 21H3v-5"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/></svg>',
   folder:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.5 3.3A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>',
   info:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>',
   alert:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/></svg>',
@@ -445,6 +446,7 @@ function icon(name){return ICONS[name]||'';}
 
 /* ---------- API ---------- */
 let state=null;
+let sync=null; // {supported, byName} — live comparison of local profiles vs the doorbell
 async function api(path, opts={}){
   const r = await fetch(path, opts);
   let data=null;
@@ -468,6 +470,7 @@ const ERR_MAP = {
   4001:'Profil introuvable',
   4002:'Profil invalide',
   4003:'Échec du téléchargement depuis la sonnette',
+  4004:'Synchronisation indisponible (méthode héritage)',
   4100:'Échec du chargement du profil',
   4103:'Échec du transfert du fichier',
   4200:'Échec de l’application du profil',
@@ -556,15 +559,22 @@ function renderHome(){
   const actions=[
     ['api/actions/reapply','Réappliquer','refresh','Réapplique le dernier profil appliqué'],
     ['api/actions/validate','Valider','shield','Compare la sonnette au profil attendu'],
+    (state.app.applyMethod==='ipc'?['api/actions/sync','Synchroniser','swap','Récupère la configuration actuelle de la sonnette dans le dernier profil appliqué']:null),
     ['api/actions/test','Tester','flask','Applique le profil de test sur la sonnette'],
     ['api/actions/download','Télécharger','download','Récupère les réglages actuels de la sonnette'],
-  ];
+  ].filter(Boolean);
   for(const [path,txt,ic,tip] of actions){
     const b=document.createElement('button');
     b.className='btn'; b.innerHTML=icon(ic)+'<span>'+txt+'</span>'; b.title=tip;
     b.onclick=async()=>{
       b.disabled=true; const old=b.innerHTML; b.innerHTML=icon(ic)+'<span class="spin"></span>';
-      try{ await api(path,{method:'POST'}); toast(txt+' terminé','success'); }
+      try{
+        await api(path,{method:'POST'});
+        toast(txt+' terminé','success');
+        state=await api('api/bootstrap');
+        render();
+        loadSyncStatus();
+      }
       catch(e){ toast(humanErr(e),'error'); }
       b.disabled=false; b.innerHTML=old;
     };
@@ -606,6 +616,12 @@ function renderProfiles(){
   const grid=document.createElement('div'); grid.className='grid grid-3';
   for(const p of state.profiles){
     const card=document.createElement('div'); card.className='card pcard';
+    const st=sync&&sync.supported?(sync.byName||{})[p.name]:null;
+    const syncBadge=st==='identical'
+      ?'<span class="badge ok" title="Profil identique à la sonnette">'+icon('check')+'En sync</span>'
+      :st==='different'
+        ?'<span class="badge warn" title="La sonnette diffère de ce profil — Récupérer (ou Appliquer) pour les aligner">'+icon('alert')+'Différences</span>'
+        :(sync&&sync.supported?'<span class="badge dim" title="État non vérifié">…</span>':'');
     card.innerHTML=
       ('<div class="pthumb">'+(p.hasImage?'<img src="api/profiles/'+enc(p.name)+'/image" alt="" loading="lazy">':'<div class="placeholder">'+icon('image')+'Aucune image</div>')+'</div>')+
       '<div class="pbody">'+
@@ -617,22 +633,47 @@ function renderProfiles(){
         '<div class="pbadges">'+
           '<span class="badge '+(p.hasImage?'ok':'dim')+'">'+esc(p.hasImage?'Image OK':'Sans image')+'</span>'+
           '<span class="badge '+(p.hasSound?'ok':'dim')+'">'+esc(p.hasSound?'Son OK':'Sans son')+'</span>'+
+          syncBadge+
         '</div>'+
         '<div class="pactions">'+
           '<button class="btn btn-sm" data-edit="'+esc(p.name)+'">Modifier</button>'+
+          (sync&&sync.supported?'<button class="btn btn-sm" data-pull="'+esc(p.name)+'" title="Récupère la configuration actuelle de la sonnette dans ce profil">'+icon('download')+'Récupérer</button>':'')+
           '<button class="btn btn-sm btn-primary" data-apply="'+esc(p.name)+'">'+icon('bell')+'Appliquer</button>'+
         '</div>'+
       '</div>';
     card.querySelector('[data-edit]').onclick=()=>openProfileEditor(p.name);
     card.querySelector('[data-apply]').onclick=()=>applyProfile(p.name, card.querySelector('[data-apply]'));
+    const pb=card.querySelector('[data-pull]'); if(pb) pb.onclick=()=>pullProfile(p.name, pb);
     grid.appendChild(card);
   }
   g.appendChild(grid);
 }
 
+async function pullProfile(name, btn){
+  btn.disabled=true; const old=btn.innerHTML; btn.innerHTML=icon('download')+'<span class="spin"></span>';
+  try{
+    await api('api/profiles/'+enc(name)+'/sync',{method:'POST'});
+    state=await api('api/bootstrap');
+    renderProfiles();
+    await loadSyncStatus();
+    toast('Profil « '+name+' » récupéré depuis la sonnette','success');
+  }catch(e){ toast(humanErr(e),'error'); }
+  btn.disabled=false; btn.innerHTML=old;
+}
+
+/* Live comparison of each local profile against the doorbell (IPC only). */
+async function loadSyncStatus(){
+  try{
+    const s=await api('api/sync/status');
+    sync={supported:!!s.supported, byName:{}};
+    (s.profiles||[]).forEach(p=>sync.byName[p.name]=p.status);
+  }catch(e){ sync=null; }
+  if(sync) renderProfiles();
+}
+
 async function applyProfile(name, btn){
   btn.disabled=true; const old=btn.innerHTML; btn.innerHTML=icon('bell')+'<span class="spin"></span>';
-  try{ await api('api/profiles/'+enc(name)+'/apply',{method:'POST'}); toast('Profil « '+name+' » appliqué sur la sonnette','success'); }
+  try{ await api('api/profiles/'+enc(name)+'/apply',{method:'POST'}); toast('Profil « '+name+' » appliqué sur la sonnette','success'); loadSyncStatus(); }
   catch(e){ toast(humanErr(e),'error'); }
   btn.disabled=false; btn.innerHTML=old;
 }
@@ -990,6 +1031,7 @@ async function boot(){
     state=await api('api/bootstrap');
     $('.boot').classList.add('hide');
     render();
+    loadSyncStatus();
   }catch(e){
     $('.boot').classList.add('hide');
     $('#page-title').textContent='Connexion impossible';

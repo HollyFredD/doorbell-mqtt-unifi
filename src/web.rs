@@ -666,6 +666,55 @@ async fn apply_profile(State(st): State<WebState>, AxPath(name): AxPath<String>)
     }).await
 }
 
+/// Pulls the doorbell's live profile into the named profile directory.
+async fn pull_profile(State(st): State<WebState>, AxPath(name): AxPath<String>) -> Response {
+    if !utils::is_valid_directory_name(&name) || is_system_dir(&name) {
+        return json_err(StatusCode::BAD_REQUEST, "Nom de profil invalide");
+    }
+    let dir = utils::build_path(&st.profiles_dir, &name);
+    if !dir.is_dir() {
+        return json_err(StatusCode::NOT_FOUND, "Profil introuvable");
+    }
+
+    run_action(st, move |ctx| {
+        command::sync_profile_dir(ctx, &dir, &name);
+    }).await
+}
+
+// ---- Sync ----
+
+/// Comparison of each local profile against the doorbell's live IPC state.
+/// In legacy mode the feature is unsupported (like validation).
+async fn sync_status(State(st): State<WebState>) -> Response {
+    if st.ctx.cfg.apply_method == ApplyMethod::Legacy {
+        return json_ok(json!({
+            "supported": false,
+            "applyMethod": "legacy",
+            "profiles": [],
+        }));
+    }
+
+    match command::sync_statuses(&st.ctx) {
+        Ok((live_hash, profiles)) => {
+            let profiles: Vec<Value> = profiles
+                .into_iter()
+                .map(|(name, status)| json!({ "name": name, "status": status }))
+                .collect();
+            json_ok(json!({
+                "supported": true,
+                "applyMethod": "ipc",
+                "liveHash": live_hash,
+                "profiles": profiles,
+            }))
+        }
+        Err(e) => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({ "error": e.message, "code": e.code })),
+        )
+            .into_response(),
+    }
+}
+
 // ---- Sounds ----
 
 async fn upload_sound(State(st): State<WebState>, mut mp: Multipart) -> Response {
@@ -814,6 +863,12 @@ async fn action_download(State(st): State<WebState>) -> Response {
     }).await
 }
 
+async fn action_sync(State(st): State<WebState>) -> Response {
+    run_action(st, |ctx| {
+        command::sync_profile(ctx, "");
+    }).await
+}
+
 async fn action_sfx(State(st): State<WebState>, Json(body): Json<Value>) -> Response {
     let file = body.get("file").and_then(Value::as_str).unwrap_or("").to_string();
     if file.is_empty() {
@@ -852,6 +907,8 @@ pub fn run(ctx: Arc<Ctx>, config_path: PathBuf, profiles_dir: PathBuf, bind: &st
         .route("/api/profiles/{name}/image", get(profile_image))
         .route("/api/profiles/{name}/sound", get(profile_sound))
         .route("/api/profiles/{name}/apply", post(apply_profile))
+        .route("/api/profiles/{name}/sync", post(pull_profile))
+        .route("/api/sync/status", get(sync_status))
         .route("/api/sounds", post(upload_sound))
         .route("/api/sounds/{file}", get(stream_sound).delete(delete_sound))
         .route("/api/actions/preset", post(action_preset))
@@ -859,6 +916,7 @@ pub fn run(ctx: Arc<Ctx>, config_path: PathBuf, profiles_dir: PathBuf, bind: &st
         .route("/api/actions/validate", post(action_validate))
         .route("/api/actions/reapply", post(action_reapply))
         .route("/api/actions/download", post(action_download))
+        .route("/api/actions/sync", post(action_sync))
         .route("/api/actions/sfx", post(action_sfx))
         .with_state(state)
         .layer(DefaultBodyLimit::max(4 * 1024 * 1024));
