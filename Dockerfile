@@ -7,7 +7,7 @@ COPY Cargo.toml Cargo.lock ./
 COPY src/ ./src/
 COPY web/ ./web/
 
-ARG APP_VERSION=0.0.0-dev
+ARG APP_VERSION=1.0.0
 RUN APP_VERSION="${APP_VERSION}" cargo build --release --locked
 
 # Final stage
