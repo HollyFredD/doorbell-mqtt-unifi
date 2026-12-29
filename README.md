@@ -304,8 +304,9 @@ Then open `http://<docker-host>:8080`.
 
 The interface is a single simple page:
 
-- **Profile bar** — pick a profile, create one (+), delete it, and see whether it is
-  **Synchronisé** with the doorbell or **Non synchronisé**.
+- **Profile bar** — pick a profile, create one (+), rename it, delete it, read the
+  doorbell's live image/sound into a new profile (IPC), and see whether the selected
+  profile is **Synchronisé** with the doorbell or **Non synchronisé**.
 - **Image de l’écran** — preview the animation, upload a compatible PNG sprite sheet
   (240×N px), adjust the display duration, or use **Préparer une image**: crop/resize
   any image to 240×240, split or combine frames, preview the animation and generate a
