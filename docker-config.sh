@@ -48,6 +48,19 @@ password_env_name() {
 # Read without eval: secrets.env is writable by the app user, the entrypoint runs as root
 secret_get() { [ -f "$SECRETS" ] && sed -n "s/^$1=//p" "$SECRETS" | head -n 1 || true; }
 
+# Write one KEY=value entry while keeping the others and mode 0600.
+secret_set() {
+  name="$1"
+  value="$2"
+  tmp="$(mktemp)"
+  [ -f "$SECRETS" ] && grep -v "^$name=" "$SECRETS" > "$tmp" || true
+  printf '%s=%s\n' "$name" "$value" >> "$tmp"
+  cat "$tmp" > "$SECRETS"
+  rm -f "$tmp"
+  chmod 600 "$SECRETS"
+  chown "${PUID:-10001}:${PGID:-10001}" "$SECRETS" 2>/dev/null || true
+}
+
 if [ ! -f "$CONFIG" ]; then
   cp /defaults/config.json "$CONFIG"
 fi
@@ -187,25 +200,22 @@ done
 # Rewrite in place (not mv) so ownership and single-file bind mounts are preserved
 tmp="$(mktemp)"
 jq --arg mh "$mqtt_host" --argjson mp "$mqtt_port" --arg mu "$mqtt_user" \
-   --arg mw "$mqtt_pass" --arg mi "$mqtt_instance" \
+   --arg mi "$mqtt_instance" \
    --arg sh "$ssh_host" --argjson sp "$ssh_port" --arg su "$ssh_user" \
    --arg am "$apply_method" \
-   '.mqtt.host = $mh | .mqtt.port = $mp | .mqtt.username = $mu | .mqtt.password = $mw
+   '.mqtt.host = $mh | .mqtt.port = $mp | .mqtt.username = $mu | del(.mqtt.password)
     | .mqtt.instance = $mi
-    | .ssh.host = $sh | .ssh.port = $sp | .ssh.username = $su
+    | .ssh.host = $sh | .ssh.port = $sp | .ssh.username = $su | del(.ssh.password)
     | .unifi.apply_method = $am' \
    "$CONFIG" > "$tmp"
 cat "$tmp" > "$CONFIG"
 rm -f "$tmp"
 
+if [ -n "$mqtt_pass" ]; then
+  secret_set MQTT_PASSWORD "$mqtt_pass"
+fi
 if [ -n "$recovery" ]; then
-  tmp="$(mktemp)"
-  [ -f "$SECRETS" ] && grep -v "^$pw_env=" "$SECRETS" > "$tmp" || true
-  printf '%s=%s\n' "$pw_env" "$recovery" >> "$tmp"
-  cat "$tmp" > "$SECRETS"
-  rm -f "$tmp"
-  chmod 600 "$SECRETS"
-  chown "${PUID:-10001}:${PGID:-10001}" "$SECRETS" 2>/dev/null || true
+  secret_set "$pw_env" "$recovery"
 fi
 
 printf '\n%sSaved %s%s\n' "$TXT_OK" "$CONFIG" "$TXT_RESET"

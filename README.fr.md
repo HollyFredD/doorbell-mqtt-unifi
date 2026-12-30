@@ -147,4 +147,4 @@ Utilisez **📦 Importer / exporter** dans l’interface web pour télécharger 
 
 ## Licence
 
-MIT — voir [LICENSE](LICENSE). Fork du projet Doorbell MQTT UniFi de ChrisHansenTech, maintenu sous le nom **Unifi G4 Doorbell manager** (v1.1.1).
+MIT — voir [LICENSE](LICENSE). Fork du projet Doorbell MQTT UniFi de ChrisHansenTech, maintenu sous le nom **Unifi G4 Doorbell manager** (v1.1.2).

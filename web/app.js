@@ -9,6 +9,7 @@ const TR = {
   "lang.label": ["Langue","Language","Sprache","Taal","言語"],
   "footer.github": ["Code source sur GitHub","Source code on GitHub","Quellcode auf GitHub","Broncode op GitHub","GitHubでソースコードを見る"],
   "common.cancel": ["Annuler","Cancel","Abbrechen","Annuleren","キャンセル"],
+  "common.undo": ["Annuler","Undo","Rückgängig","Ongedaan maken","元に戻す"],
   "common.create": ["Créer","Create","Erstellen","Aanmaken","作成"],
   "common.save": ["Enregistrer","Save","Speichern","Opslaan","保存"],
   "common.delete": ["Supprimer","Delete","Löschen","Verwijderen","削除"],
@@ -88,6 +89,7 @@ const TR = {
   "toast.audioUnavailable": ["Aperçu audio indisponible","Audio preview unavailable","Audio-Vorschau nicht verfügbar","Audiovoorbeeld niet beschikbaar","音声プレビューを利用できません"],
   "toast.profileSaved": ["Profil enregistré","Profile saved","Profil gespeichert","Profiel opgeslagen","プロフィールを保存しました"],
   "toast.doorbellSynced": ["Carillon synchronisé","Doorbell synced","Türklingel synchronisiert","Deurbel gesynchroniseerd","ドアベルと同期しました"],
+  "toast.profileApplied": ["Profil « {name} » appliqué au carillon","Profile “{name}” applied to the doorbell","Profil „{name}“ auf der Türklingel angewendet","Profiel ‘{name}’ toegepast op de deurbel","プロフィール「{name}」をドアベルに適用しました"],
   "toast.imageTooBig": ["Image trop volumineuse (max 1 Mo)","Image too large (max 1 MB)","Bild zu groß (max. 1 MB)","Afbeelding te groot (max. 1 MB)","画像が大きすぎます（最大1 MB）"],
   "toast.imageBadDims": ["Dimensions incompatibles ({w}×{h}). Utilisez « Préparer une image ».","Incompatible dimensions ({w}×{h}). Use “Prepare an image”.","Inkompatible Abmessungen ({w}×{h}). Verwenden Sie „Bild vorbereiten“.","Onverenigbare afmetingen ({w}×{h}). Gebruik ‘Afbeelding voorbereiden’.","サイズが不適合です（{w}×{h}）。「画像を準備」を使用してください。"],
   "toast.imageImported": ["Image importée","Image imported","Bild importiert","Afbeelding geïmporteerd","画像をインポートしました"],
@@ -391,8 +393,9 @@ function icon(name){return ICONS[name]||'';}
 let state = null;
 let selectedName = null;
 let pending = null;       // editable metadata for selected profile
+let actionBusy = false;   // serializes profile switch/sync actions
 let dirty = false;
-const sync = { supported:false, loading:false, error:null, byName:{} };
+const sync = { supported:false, loading:false, error:null, byName:{}, running:false };
 const revs = {};
 const LOAD_TS = Date.now();
 
@@ -424,13 +427,28 @@ function humanErr(e){
 }
 
 /* ---------- toasts & modal ---------- */
-function toast(msg, type='info'){
+function toast(msg, type='info', opts={}){
   const wrap = $('#toasts');
   const el = document.createElement('div');
   el.className = 'toast '+type;
-  el.innerHTML = '<span>'+icon(type==='success'?'check':type==='error'?'alert':'info')+'</span><span>'+esc(msg)+'</span>';
+  const ic = document.createElement('span');
+  ic.innerHTML = icon(type==='success'?'check':type==='error'?'alert':'info');
+  const text = document.createElement('span');
+  text.className = 'toast-msg';
+  text.textContent = msg;
+  el.append(ic, text);
+  const hasAction = !!(opts.actionLabel && typeof opts.onAction === 'function');
+  if(hasAction){
+    const action = document.createElement('button');
+    action.type = 'button';
+    action.className = 'toast-action';
+    action.textContent = opts.actionLabel;
+    action.onclick = ()=>{ el.remove(); opts.onAction(); };
+    el.appendChild(action);
+  }
   wrap.appendChild(el);
-  setTimeout(()=>{el.classList.add('out'); setTimeout(()=>el.remove(),320);}, 3800);
+  const duration = opts.duration || (hasAction ? 7000 : 3800);
+  setTimeout(()=>{el.classList.add('out'); setTimeout(()=>el.remove(),320);}, duration);
 }
 function openModal(html, wide=false){
   const box = $('#modal-box');
@@ -521,9 +539,12 @@ function updateBadge(){
   else if(info.key==='notSynced') note = dirty ? t('status.notSyncedDirty') : t('status.notSyncedDifferent');
   $('#status-note').textContent = note;
 }
-async function refreshSync(){
+async function refreshSync(opts={}){
   if(!state || state.app.applyMethod !== 'ipc'){ updateBadge(); return; }
-  sync.loading = true; sync.error = null; updateBadge();
+  if(sync.running) return;
+  sync.running = true;
+  sync.error = null;
+  if(!opts.silent){ sync.loading = true; updateBadge(); }
   try{
     const s = await api('/api/sync/status');
     sync.supported = !!s.supported;
@@ -532,6 +553,7 @@ async function refreshSync(){
   }catch(e){
     sync.error = e;
   }
+  sync.running = false;
   sync.loading = false;
   updateBadge();
 }
@@ -695,6 +717,30 @@ function setBusy(busy){
   document.querySelectorAll('button, input, select').forEach(el=>{ el.disabled = busy; });
 }
 
+function setApplyBusy(busy){
+  actionBusy = busy;
+  const btn = $('#btn-sync');
+  const save = $('#btn-save');
+  const sel = $('#profile-select');
+  if(busy){
+    if(btn){
+      btn.dataset.oldHtml = btn.innerHTML;
+      btn.innerHTML = '<span class="spin"></span><span>'+esc(t('actions.syncing'))+'</span>';
+      btn.disabled = true;
+    }
+    if(save) save.disabled = true;
+    if(sel) sel.disabled = true;
+  }else{
+    const p = currentProfile();
+    if(btn){
+      if(btn.dataset.oldHtml){ btn.innerHTML = btn.dataset.oldHtml; delete btn.dataset.oldHtml; }
+      btn.disabled = !p;
+    }
+    if(save) save.disabled = !p;
+    if(sel) sel.disabled = !state || !state.profiles.length;
+  }
+}
+
 async function persistMetadata(){
   const body = {
     welcome: {
@@ -727,33 +773,71 @@ async function onSave(){
     btn.innerHTML = old;
     render();
     toast(t('toast.profileSaved'),'success');
-    refreshSync();
+    refreshSync({silent:true});
   }catch(e){
     toast(humanErr(e),'error');
     btn.disabled = false; btn.innerHTML = old;
   }
 }
 
-async function onSync(){
-  if(!currentProfile()) return;
-  setBusy(true);
-  const btn = $('#btn-sync');
-  const old = btn.innerHTML;
-  btn.innerHTML = '<span class="spin"></span><span>'+esc(t('actions.syncing'))+'</span>';
-  try{
-    await persistMetadata();
-    await api(`/api/profiles/${enc(selectedName)}/apply`, {method:'POST'});
-    state = await api('/api/bootstrap');
-    btn.innerHTML = old;
-    render();
+async function performApply(opts={}){
+  if(opts.persist) await persistMetadata();
+  await api(`/api/profiles/${enc(selectedName)}/apply`, {method:'POST'});
+  state = await api('/api/bootstrap');
+  render();
+  const undoFrom = opts.undoFrom && opts.undoFrom !== selectedName ? opts.undoFrom : null;
+  if(undoFrom){
+    toast(t('toast.profileApplied',{name:selectedName}),'success',{
+      actionLabel:t('common.undo'), duration:7000,
+      onAction:()=>{ switchSelectedProfile(undoFrom,{undo:false}); }
+    });
+  }else{
     toast(t('toast.doorbellSynced'),'success');
-    refreshSync();
+  }
+  refreshSync({silent:true});
+}
+
+async function runApply(opts={}){
+  if(!currentProfile() || actionBusy) return false;
+  setApplyBusy(true);
+  try{
+    await performApply(opts);
+    return true;
   }catch(e){
     toast(humanErr(e),'error');
-    btn.innerHTML = old;
     render();
-    refreshSync();
+    refreshSync({silent:true});
+    return false;
+  }finally{
+    setApplyBusy(false);
   }
+}
+
+async function switchSelectedProfile(name, opts={}){
+  if(!name || !state || actionBusy) return false;
+  if(name === selectedName && !opts.force) return false;
+  if(!state.profiles.some(p=>p.name===name)) return false;
+  const previous = selectedName;
+  setApplyBusy(true);
+  try{
+    // Auto-save local edits of the profile we are leaving, then apply the new one.
+    if(dirty && currentProfile()) await persistMetadata();
+    selectProfile(name, {skipSync:true});
+    if(!currentProfile()) return false;
+    await performApply({undoFrom: opts.undo === false ? null : previous});
+    return true;
+  }catch(e){
+    toast(humanErr(e),'error');
+    render();
+    refreshSync({silent:true});
+    return false;
+  }finally{
+    setApplyBusy(false);
+  }
+}
+
+async function onSync(){
+  await runApply({persist:true});
 }
 
 async function removeAsset(kind){
@@ -770,9 +854,10 @@ async function removeAsset(kind){
     if(kind==='image') pending.welcomeEnabled = false;
     else { pending.ringEnabled = false; stopAudio(); }
     dirty = true;
+    setBusy(false);
     render();
     toast(kind==='image'?t('toast.imageRemoved'):t('toast.soundRemoved'),'success');
-  }catch(e){ toast(humanErr(e),'error'); render(); }
+  }catch(e){ setBusy(false); toast(humanErr(e),'error'); render(); }
 }
 
 async function uploadImageDirect(file){
@@ -807,9 +892,10 @@ async function uploadImageDirect(file){
     bumpRev(selectedName);
     pending.count = frames; pending.loop = true; pending.welcomeEnabled = true;
     dirty = true;
+    setBusy(false);
     render();
     toast(t('toast.imageImported'),'success');
-  }catch(e){ toast(humanErr(e),'error'); render(); }
+  }catch(e){ setBusy(false); toast(humanErr(e),'error'); render(); }
 }
 
 async function uploadSound(file){
@@ -825,9 +911,10 @@ async function uploadSound(file){
     bumpRev(selectedName);
     pending.ringEnabled = true;
     dirty = true;
+    setBusy(false);
     render();
     toast(t('toast.soundImported'),'success');
-  }catch(e){ toast(humanErr(e),'error'); render(); }
+  }catch(e){ setBusy(false); toast(humanErr(e),'error'); render(); }
 }
 
 /* ---------- create / delete profile ---------- */
@@ -1163,7 +1250,7 @@ function openSettings(){
           <div class="field"><label for="cfg-mqtt-host">${esc(t('settings.host'))}</label><input type="text" id="cfg-mqtt-host" value="${esc(mqtt.host??'')}"></div>
           <div class="field"><label for="cfg-mqtt-port">${esc(t('settings.port'))}</label><input type="number" id="cfg-mqtt-port" min="1" max="65535" value="${esc(mqtt.port??1883)}"></div>
           <div class="field"><label for="cfg-mqtt-user">${esc(t('settings.username'))}</label><input type="text" id="cfg-mqtt-user" value="${esc(mqtt.username??'')}"></div>
-          <div class="field"><label for="cfg-mqtt-pass">${esc(t('settings.password'))}</label><input type="password" id="cfg-mqtt-pass" value="${esc(mqtt.password??'')}"></div>
+          <div class="field"><label for="cfg-mqtt-pass">${esc(t('settings.password'))}</label><input type="password" id="cfg-mqtt-pass" autocomplete="off" placeholder="${esc(t('settings.recoveryPlaceholder'))}"></div>
         </div>
       </div>
       <div>
@@ -1212,7 +1299,8 @@ function openSettings(){
     updated.mqtt.host = $('#cfg-mqtt-host').value.trim();
     updated.mqtt.port = parseInt($('#cfg-mqtt-port').value,10) || 1883;
     updated.mqtt.username = $('#cfg-mqtt-user').value;
-    updated.mqtt.password = $('#cfg-mqtt-pass').value;
+    const mqttPassword = $('#cfg-mqtt-pass').value;
+    delete updated.mqtt.password;
     updated.ssh.host = $('#cfg-ssh-host').value.trim();
     updated.ssh.port = parseInt($('#cfg-ssh-port').value,10) || 22;
     updated.ssh.username = $('#cfg-ssh-user').value.trim() || 'ubnt';
@@ -1222,6 +1310,7 @@ function openSettings(){
     const freesoundKey = $('#cfg-freesound-key').value.trim();
     const freesoundClient = $('#cfg-freesound-client').value.trim();
     const payload = JSON.parse(JSON.stringify(updated));
+    if(mqttPassword) payload.mqtt.password = mqttPassword;
     if(recovery) payload._recovery_code = recovery;
     if(giphyKey) payload._giphy_api_key = giphyKey;
     if(freesoundKey) payload._freesound_api_key = freesoundKey;
@@ -2832,12 +2921,10 @@ $('#btn-del').onclick = deleteProfileDialog;
 $('#btn-settings').onclick = openSettings;
 $('#btn-save').onclick = onSave;
 $('#btn-sync').onclick = onSync;
-$('#profile-select').onchange = async (e)=>{
+$('#profile-select').onchange = (e)=>{
   const name = e.target.value;
   if(!name) return;
-  selectProfile(name, {skipSync:true});
-  if(!currentProfile()) return;
-  await onSync();
+  switchSelectedProfile(name);
 };
 
 async function boot(){
@@ -2866,4 +2953,13 @@ async function boot(){
     $('#cards').innerHTML = `<div class="empty-state" style="grid-column:1/-1">${icon('alert')}<div style="color:var(--text);font-weight:700">${esc(t('boot.connectionFailed'))}</div><div>${esc(e.message)}</div></div>`;
   }
 }
+function startSyncAutoRefresh(){
+  const refresh = ()=>{
+    if(state && state.app.applyMethod === 'ipc') refreshSync({silent:true});
+  };
+  window.addEventListener('focus', refresh);
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) refresh(); });
+  setInterval(()=>{ if(!document.hidden) refresh(); }, 30000);
+}
 boot();
+startSyncAutoRefresh();

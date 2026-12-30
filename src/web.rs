@@ -411,9 +411,26 @@ async fn javascript() -> Response {
 
 // ---- Bootstrap ----
 
+/// Drops secret values before sending the configuration to the browser.
+fn sanitize_config_for_client(raw: Option<Value>) -> Value {
+    let Some(mut cfg) = raw else {
+        return Value::Null;
+    };
+    if let Some(obj) = cfg.as_object_mut() {
+        if let Some(mqtt) = obj.get_mut("mqtt").and_then(Value::as_object_mut) {
+            mqtt.remove("password");
+            mqtt.remove("keypass");
+        }
+        if let Some(ssh) = obj.get_mut("ssh").and_then(Value::as_object_mut) {
+            ssh.remove("password");
+        }
+    }
+    cfg
+}
+
 async fn bootstrap(State(st): State<WebState>) -> Response {
     let ctx = &st.ctx;
-    let raw_config = utils::read_json_file(&st.config_path);
+    let raw_config = sanitize_config_for_client(utils::read_json_file(&st.config_path));
 
     let last_applied = state::load(&ctx.state_dir)
         .ok()
@@ -521,6 +538,11 @@ async fn update_config(State(st): State<WebState>, Json(mut body): Json<Value>) 
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(String::from);
+    let mqtt_password = body
+        .pointer("/mqtt/password")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(String::from);
     let giphy_key = body
         .get("_giphy_api_key")
         .and_then(Value::as_str)
@@ -539,6 +561,24 @@ async fn update_config(State(st): State<WebState>, Json(mut body): Json<Value>) 
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(String::from);
+
+    let existing = utils::read_json_file(&st.config_path).unwrap_or_else(|| json!({}));
+
+    // Preserve keypass, which the UI never edits and never receives.
+    if let Some(existing_keypass) = existing
+        .pointer("/mqtt/keypass")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+    {
+        let incoming_empty = body
+            .pointer("/mqtt/keypass")
+            .and_then(Value::as_str)
+            .is_none_or(|s| s.is_empty());
+        if incoming_empty && let Some(mqtt) = body.get_mut("mqtt").and_then(Value::as_object_mut) {
+            mqtt.insert("keypass".to_string(), json!(existing_keypass));
+        }
+    }
+
     if let Some(obj) = body.as_object_mut() {
         obj.remove("_recovery_code");
         obj.remove("_giphy_api_key");
@@ -546,10 +586,62 @@ async fn update_config(State(st): State<WebState>, Json(mut body): Json<Value>) 
         obj.remove("_freesound_client_id");
         obj.remove("presets");
         obj.remove("sfx");
+        if let Some(ssh) = obj.get_mut("ssh").and_then(Value::as_object_mut) {
+            ssh.remove("password");
+        }
+        if let Some(mqtt) = obj.get_mut("mqtt").and_then(Value::as_object_mut) {
+            mqtt.remove("password");
+        }
     }
 
     if let Some(msg) = validate_config_value(&body) {
         return json_err(StatusCode::BAD_REQUEST, msg);
+    }
+
+    let recovery_env = body
+        .pointer("/ssh/password_env")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("UNIFI_PROTECT_RECOVERY_CODE");
+
+    let mut secret_writes: Vec<(&str, String)> = Vec::new();
+    if let Some(code) = recovery_code {
+        secret_writes.push((recovery_env, code));
+    } else if let Some(code) = existing
+        .pointer("/ssh/password")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        && read_secret_file(&st.config_path, recovery_env).is_none()
+    {
+        secret_writes.push((recovery_env, code.to_string()));
+    }
+
+    if let Some(pw) = mqtt_password {
+        secret_writes.push(("MQTT_PASSWORD", pw));
+    } else if let Some(pw) = existing
+        .pointer("/mqtt/password")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        && read_secret_file(&st.config_path, "MQTT_PASSWORD").is_none()
+    {
+        secret_writes.push(("MQTT_PASSWORD", pw.to_string()));
+    }
+
+    if let Some(key) = giphy_key {
+        secret_writes.push(("GIPHY_API_KEY", key));
+    }
+    if let Some(key) = freesound_key {
+        secret_writes.push(("FREESOUND_API_KEY", key));
+    }
+    if let Some(cid) = freesound_client_id {
+        secret_writes.push(("FREESOUND_CLIENT_ID", cid));
+    }
+
+    for (env_name, value) in secret_writes {
+        if let Err(e) = write_secret(&st.config_path, env_name, &value) {
+            return json_err(StatusCode::INTERNAL_SERVER_ERROR, e);
+        }
     }
 
     let text = serde_json::to_string_pretty(&body).unwrap_or_default();
@@ -557,44 +649,6 @@ async fn update_config(State(st): State<WebState>, Json(mut body): Json<Value>) 
         return json_err(
             StatusCode::INTERNAL_SERVER_ERROR,
             format!("Écriture impossible : {e}"),
-        );
-    }
-
-    if let Some(code) = recovery_code {
-        let env_name = body
-            .pointer("/ssh/password_env")
-            .and_then(Value::as_str)
-            .filter(|s| !s.is_empty())
-            .unwrap_or("UNIFI_PROTECT_RECOVERY_CODE");
-        if let Err(e) = write_secret(&st.config_path, env_name, &code) {
-            return json_err(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Configuration enregistrée mais {e}"),
-            );
-        }
-    }
-    if let Some(key) = giphy_key
-        && let Err(e) = write_secret(&st.config_path, "GIPHY_API_KEY", &key)
-    {
-        return json_err(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Configuration enregistrée mais {e}"),
-        );
-    }
-    if let Some(key) = freesound_key
-        && let Err(e) = write_secret(&st.config_path, "FREESOUND_API_KEY", &key)
-    {
-        return json_err(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Configuration enregistrée mais {e}"),
-        );
-    }
-    if let Some(cid) = freesound_client_id
-        && let Err(e) = write_secret(&st.config_path, "FREESOUND_CLIENT_ID", &cid)
-    {
-        return json_err(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Configuration enregistrée mais {e}"),
         );
     }
 
@@ -2066,6 +2120,61 @@ mod tests {
         .await;
         assert_eq!(status, StatusCode::CONFLICT);
         assert_eq!(err["key"], "web.err.profileExists");
+
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[tokio::test]
+    async fn bootstrap_hides_secrets_and_update_migrates_them() {
+        let (app, base) = test_app();
+        let config_path = base.join("config.json");
+        let mut cfg: Value = serde_json::from_str(
+            &std::fs::read_to_string("tests/fixtures/config/config_valid.json").unwrap(),
+        )
+        .unwrap();
+        cfg["mqtt"]["password"] = json!("mqtt-secret");
+        cfg["mqtt"]["keypass"] = json!("keypass-secret");
+        cfg["ssh"]["password"] = json!("ssh-secret");
+        std::fs::write(&config_path, serde_json::to_string_pretty(&cfg).unwrap()).unwrap();
+
+        let (status, boot) = send(&app, "GET", "/api/bootstrap", None).await;
+        assert_eq!(status, StatusCode::OK);
+        let dumped = boot.to_string();
+        assert!(!dumped.contains("mqtt-secret"));
+        assert!(!dumped.contains("keypass-secret"));
+        assert!(!dumped.contains("ssh-secret"));
+        assert!(boot["config"]["mqtt"].get("password").is_none());
+        assert!(boot["config"]["mqtt"].get("keypass").is_none());
+        assert!(boot["config"]["ssh"].get("password").is_none());
+        assert_eq!(boot["config"]["mqtt"]["host"], "192.168.1.x");
+
+        let sanitized = boot["config"].clone();
+        let (status, _) = send(&app, "PUT", "/api/config", Some(sanitized.clone())).await;
+        assert_eq!(status, StatusCode::OK);
+        let saved: Value =
+            serde_json::from_str(&std::fs::read_to_string(&config_path).unwrap()).unwrap();
+        assert!(saved["mqtt"].get("password").is_none());
+        assert!(saved["ssh"].get("password").is_none());
+        assert_eq!(saved["mqtt"]["keypass"], "keypass-secret");
+        let secrets = std::fs::read_to_string(base.join("secrets.env")).unwrap();
+        assert!(secrets.contains("MQTT_PASSWORD=mqtt-secret"));
+        assert!(secrets.contains("UNIFI_PROTECT_RECOVERY_CODE=ssh-secret"));
+
+        let mut body = sanitized;
+        body["mqtt"]["password"] = json!("new-mqtt-secret");
+        body["_recovery_code"] = json!("new-recovery");
+        let (status, _) = send(&app, "PUT", "/api/config", Some(body)).await;
+        assert_eq!(status, StatusCode::OK);
+        let saved_text = std::fs::read_to_string(&config_path).unwrap();
+        assert!(!saved_text.contains("new-mqtt-secret"));
+        assert!(!saved_text.contains("new-recovery"));
+        let secrets = std::fs::read_to_string(base.join("secrets.env")).unwrap();
+        assert!(secrets.contains("MQTT_PASSWORD=new-mqtt-secret"));
+        assert!(secrets.contains("UNIFI_PROTECT_RECOVERY_CODE=new-recovery"));
+        assert_eq!(
+            serde_json::from_str::<Value>(&saved_text).unwrap()["mqtt"]["keypass"],
+            "keypass-secret"
+        );
 
         let _ = std::fs::remove_dir_all(base);
     }

@@ -147,4 +147,4 @@ Use **📦 Import / export** in the web UI to download the current profile as a 
 
 ## License
 
-MIT — see [LICENSE](LICENSE). This is a fork of ChrisHansenTech's Doorbell MQTT UniFi project, now maintained as **Unifi G4 Doorbell manager** (v1.1.1).
+MIT — see [LICENSE](LICENSE). This is a fork of ChrisHansenTech's Doorbell MQTT UniFi project, now maintained as **Unifi G4 Doorbell manager** (v1.1.2).

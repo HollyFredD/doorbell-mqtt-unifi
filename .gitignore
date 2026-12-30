@@ -47,3 +47,6 @@ Thumbs.db
 .env
 config.json
 compile_commands.json
+
+# ---- Node test dependencies ----
+tests/ui/node_modules/

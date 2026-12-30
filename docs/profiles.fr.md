@@ -91,10 +91,13 @@ Contrôle le son joué à l’appui sur le bouton du carillon.
   le pipeline de conversion WAV.
 - **Badge de statut** : compare le profil sélectionné à l’état live du carillon
   (**Synchronisé** / **Non synchronisé**). Le statut dépend de l’IPC ; en mode legacy il est
-  indisponible.
+  indisponible. Le badge se rafraîchit silencieusement au retour sur l’onglet et toutes les
+  30 secondes.
 - **Sélecteur de profil** : choisir un profil l’applique immédiatement au carillon (comme
-  l’entité select de Home Assistant) ; le navigateur mémorise la sélection, mais au
-  rechargement le dernier profil appliqué au carillon est affiché en priorité.
+  l’entité select de Home Assistant) et propose **Annuler** dans le toast ; les modifications
+  locales non enregistrées du profil quitté sont d’abord sauvegardées. Le navigateur mémorise
+  la sélection, mais au rechargement le dernier profil appliqué au carillon est affiché en
+  priorité.
 - **Enregistrer** sauvegarde le profil courant localement ; **Synchroniser avec le carillon**
   sauvegarde et envoie les modifications au carillon.
 

@@ -222,6 +222,9 @@
   .toast.error svg{color:var(--danger)}
   .toast.info svg{color:var(--accent-2)}
   .toast.out{opacity:0;transform:translateY(-6px);transition:.3s}
+  .toast-msg{flex:1;min-width:0}
+  .toast-action{flex:none;border:1px solid var(--line-strong);background:transparent;color:var(--accent);font:inherit;font-size:.78rem;font-weight:700;padding:4px 10px;border-radius:8px;cursor:pointer;white-space:nowrap}
+  .toast-action:hover{background:rgba(255,255,255,.06)}
   @keyframes toastin{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
 
   /* Footer version + GitHub */

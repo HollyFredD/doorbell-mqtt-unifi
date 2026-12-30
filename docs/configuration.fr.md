@@ -134,12 +134,15 @@ L’interface propose :
 - **Carte Sonnerie** : écoute navigateur, envoi OGG/WAV, slider de volume global.
 - **Enregistrer** (local) et **Synchroniser avec le carillon** (enregistre les modifications
   + applique).
-- **⚙ Réglages** : réglages MQTT essentiels, adresse/SSH du carillon, code de récupération
-  (enregistré dans `/config/secrets.env`), méthode d’application, et la **clé API Giphy**
-  optionnelle utilisée par la banque GIF de *Préparer une image* (`GIPHY_API_KEY` ou stockée
-  dans `secrets.env`), et la clé API / client ID Freesound utilisés par la banque de sons
-  de *Préparer un son* (`FREESOUND_API_KEY` / `FREESOUND_CLIENT_ID` ou stockés dans
-  `secrets.env`). Redémarrage du conteneur requis pour appliquer MQTT/réseau.
+- **⚙ Réglages** : réglages MQTT essentiels, adresse/SSH du carillon, code de récupération,
+  méthode d’application, et la **clé API Giphy** optionnelle utilisée par la banque GIF de
+  *Préparer une image* (`GIPHY_API_KEY` ou stockée dans `secrets.env`), et la clé API /
+  client ID Freesound utilisés par la banque de sons de *Préparer un son*
+  (`FREESOUND_API_KEY` / `FREESOUND_CLIENT_ID` ou stockés dans `secrets.env`). Les secrets
+  sont stockés uniquement dans `/config/secrets.env` (mode `0600`) et ne sont jamais renvoyés
+  par l’API (`/api/bootstrap` les omet) ; les champs mot de passe restent vides et laisser
+  vide conserve le secret existant. Redémarrage du conteneur requis pour appliquer
+  MQTT/réseau.
 - **5 langues** : français, anglais, allemand, néerlandais, japonais (sélecteur de drapeaux en
   haut à droite, mémorisé dans le navigateur).
 

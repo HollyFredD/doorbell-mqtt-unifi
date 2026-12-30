@@ -39,3 +39,19 @@ jobs:
           APP_VERSION="${VERSION}" cargo test --locked
           APP_VERSION="${VERSION}" cargo build --release --locked
 
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: UI smoke tests
+        run: |
+          npm ci --prefix tests/ui
+          CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser || true)"
+          if [ -z "$CHROME_PATH" ]; then
+            (cd tests/ui && ./node_modules/.bin/playwright-core install --with-deps chromium)
+          else
+            export CHROME_PATH
+          fi
+          npm test --prefix tests/ui
+

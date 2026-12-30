@@ -131,12 +131,13 @@ The interface provides:
   display duration slider.
 - **Ringtone card**: browser preview, upload OGG/WAV, global volume slider.
 - **Save** (local) and **Sync with doorbell** (save edits + apply).
-- **⚙ Settings**: essential MQTT settings, doorbell address/SSH, recovery code (stored in
-  `/config/secrets.env`), apply method, and the optional **Giphy API key** used by the GIF
-  library in *Prepare an image* (`GIPHY_API_KEY` env or stored in `secrets.env`), and the
-  Freesound API key / client ID used by the sound library in *Prepare a sound*
-  (`FREESOUND_API_KEY` / `FREESOUND_CLIENT_ID` or stored in `secrets.env`). Restart
-  container to apply network/MQTT settings.
+- **⚙ Settings**: essential MQTT settings, doorbell address/SSH, recovery code, apply method,
+  and the optional **Giphy API key** used by the GIF library in *Prepare an image*
+  (`GIPHY_API_KEY` env or stored in `secrets.env`), and the Freesound API key / client ID used
+  by the sound library in *Prepare a sound* (`FREESOUND_API_KEY` / `FREESOUND_CLIENT_ID` or
+  stored in `secrets.env`). Secrets are stored only in `/config/secrets.env` (mode `0600`) and
+  are never sent back by the API (`/api/bootstrap` omits them); password fields stay blank and
+  leaving them empty keeps the stored secret. Restart container to apply network/MQTT settings.
 - **5 languages**: French, English, German, Dutch, Japanese (flag selector top right,
   remembered in browser).
 

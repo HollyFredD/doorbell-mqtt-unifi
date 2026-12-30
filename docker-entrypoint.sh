@@ -45,6 +45,9 @@ eval "PW_VAL=\${$PW_ENV:-}"
 if [ -z "$PW_VAL" ] && [ -f /config/secrets.env ]; then
   export "$PW_ENV=$(sed -n "s/^$PW_ENV=//p" /config/secrets.env | head -n 1)"
 fi
+if [ -z "${MQTT_PASSWORD:-}" ] && [ -f /config/secrets.env ]; then
+  export MQTT_PASSWORD="$(sed -n 's/^MQTT_PASSWORD=//p' /config/secrets.env | head -n 1)"
+fi
 
 # Drop privileges and exec
 exec gosu "$PUID:$PGID" /app/doorbell-mqtt-unifi
